@@ -82,9 +82,12 @@ block-aligned plaintext), deterministic signature vector, and a loopback HTTP
 fixture exercising the CLI's login -> region/token -> signed GET -> URL flow
 for both G2 and R1, including custom target matching and legacy CLI compatibility.
 An unauthenticated production check on 2026-10-29 reached the API and returned
-JSON business code `401` (`Your login session has expired`). This does not
-establish successful authenticated signing or that 2.4.0.24 is offered to a
-particular account. No real account credentials were available during testing.
+JSON business code `401` (`Your login session has expired`). No real account
+credentials were available during that initial test. On 2026-11-19, production
+authentication succeeded and `check_latest_firmware` returned G2 `2.4.1.4`
+and R1 `2.4.1.0002` with signed app version `2.4.1`; see
+[the discovery evidence](rebases/2.4.1.4.md). The recovered client's `2.4.0`
+header still selected older releases.
 
 Saved login is a local script feature, independent of the APK protocol.
 `even_credentials.py` calls Apple's `SecItemAdd`, `SecItemCopyMatching`,
@@ -96,4 +99,4 @@ contains email, password, token, region, and device ID. The first save requires
 session rejected with HTTP/API code 401 triggers a single automatic login.
 Native Keychain CRUD is verified with an isolated, generated test service and
 synthetic credentials; the test removes its entry afterward. Production account
-authentication remains unverified.
+authentication and native Keychain session storage were verified on 2026-11-19.

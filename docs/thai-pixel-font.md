@@ -1,7 +1,7 @@
 ---
 read_when:
   - Changing the Thai font, bitmap storage or mark attachments
-  - Reviewing Thai legibility or สระลอย on firmware 2.4.0.24
+  - Reviewing Thai legibility or สระลอย on firmware 2.5.0.14
 ---
 
 # Maitree ExtraLight for G2
@@ -97,7 +97,7 @@ matches LVGL 9.3's
 whose enum defines mode 1 as outline rendering. Firmware strings also identify
 FreeType and Ambiq vector-font paths.
 
-The [2.4.0.24 rebase](rebases/2.4.0.24.md) authenticates the current
+The [2.5.0.14 rebase](rebases/2.5.0.14.md) authenticates the current
 font-chain and descriptor integration separately. The six-component OTA
 does not contain the external font banks. Their exact
 Latin/Japanese families, weights and hinting flags cannot be established from

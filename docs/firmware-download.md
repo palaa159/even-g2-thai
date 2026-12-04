@@ -5,6 +5,25 @@ read_when:
 
 # Even G2 / R1 firmware URL
 
+## G2 2.5.0.14 discovery
+
+On 2026-12-04, authenticated `GET /v2/g/check_latest_firmware?is_ring=false`
+with signed `common.versionName=2.5.0` returned G2 `2.5.0.14`. The lookup used
+an in-process override of the route and app version. See the
+[2.5.0.14 provenance and stock download](rebases/2.5.0.14.md).
+
+## Prior G2 and R1 discovery
+
+On 2026-11-19, authenticated `GET /v2/g/check_latest_firmware` with signed
+`common.versionName=2.4.1` returned G2 `2.4.1.4` (`is_ring=false`) and R1
+`2.4.1.0002` (`is_ring=true`). Both require app `2.4.1`; retaining the
+client's hardcoded `2.4.0` app header returned older firmware. The default
+`check_firmware` request without a serial returned API 1401. This research
+used a temporary in-process header override, not a new CLI flag. See the
+[versioned provenance and URLs](rebases/2.4.1.4.md).
+
+## Recovered 2.4.0 client
+
 By default, `even_firmware.py` logs into Even, reports installed firmware
 **2.3.2.14** for both glasses legs, and prints the URL offered for **2.4.0.24**.
 Python 3.9+; no pip dependencies. Password encryption runs in-process using
@@ -118,14 +137,15 @@ region can affect the offered version. `--firmware-version` requires the returne
 version to match; it does not make the server offer an arbitrary historical or
 unreleased version. A mismatch fails without printing a download URL.
 `--expected-version` remains an alias. An empty `--firmware-version ''` accepts
-whatever version the server offers. `fileSign` is retained verbatim; its checksum
-algorithm has not been established here.
+whatever version the server offers. `fileSign` is retained verbatim. For the
+G2/R1 2.4.1 releases, it matched the MD5 of every verified CDN download.
 
 Returned URLs must use HTTPS on one of the three recovered Even CDN hosts;
 other hosts, userinfo and nonstandard ports are rejected. The script resolves
 URLs only. It does not download or flash firmware.
-Authenticated production login and the availability of 2.4.0.24 still require
-verification with your account. See [protocol evidence](protocol.md).
+Production authentication and firmware discovery were verified on 2026-11-19
+as described above; older routes and device-specific checks may need a real
+serial. See [protocol evidence](protocol.md).
 
 `make test` discovers these tests alongside the firmware patch tests. The URL
 client, API configuration, crypto and Keychain helpers live at the repository root; the APK and generated

@@ -1,0 +1,103 @@
+diff --git a/README.md b/README.md
+index 7c02698..08c3724 100644
+--- a/README.md
++++ b/README.md
+@@ -977,14 +977,14 @@ This is an application-alive reinstall path. If the temple no longer answers
+ the version preflight, do not attempt it repeatedly: use a separately proven
+ SBL/MRAM-recovery or SWD route.
+
+-The local Thai G2 2.4.0.24 build uses native-resolution Maitree ExtraLight
++The local Thai G2 2.5.0.14 build uses native-resolution Maitree ExtraLight
+ with contextual Thai vowels and tones. It is a narrow exception to the official-bundle
+ rule. The browser accepts only its exact whole-bundle SHA-256 and Apollo-main
+ SHA-256 through the Case USB writer; it cannot stage the Case component and is
+ blocked from Bluetooth transfer. Its Case-USB transfer is hash-pinned but has
+ not yet been validated on hardware.
+
+-The original 2.4.0.24 CDN bundle is also pinned for local Case USB rollback.
++The original 2.5.0.14 CDN bundle is also pinned for local Case USB rollback.
+ Neither local image depends on availability in the hosted firmware catalog.
+
+ ### Direct Bluetooth update
+diff --git a/src/lib/localTempleFlashTargets.js b/src/lib/localTempleFlashTargets.js
+index a420127..683b3bc 100644
+--- a/src/lib/localTempleFlashTargets.js
++++ b/src/lib/localTempleFlashTargets.js
+@@ -4,17 +4,17 @@
+
+ export const LOCAL_G2_TEMPLE_FLASH_TARGETS = Object.freeze([
+   Object.freeze({
+-    imageSha256: "2a4fa5c109f772febbe777fc137e5b86352cfa6333903277479053db97080735",
+-    mainSha256: "b2d3bd99c997a0a8c21917aecbddba15d10b4c0c4b652d6e9ee0a7fa7045e86b",
+-    mainBytes: 3733828,
+-    version: "2.4.0.24",
+-    reportedVersion: "2.4.0.24",
+-    label: "Thai G2 2.4.0.24 · Maitree ExtraLight · local Case USB only",
++    imageSha256: "e696da77d7e6bdd14861d261f98788ec9a1fc5c666ed6bd08b1625566f1fabba",
++    mainSha256: "983a8b19ff58f05c9955e0ccd2e8cb80f67ff4a435cb4d9af1f5df470458a5d4",
++    mainBytes: 3841844,
++    version: "2.5.0.14",
++    reportedVersion: "2.5.0.14",
++    label: "Thai G2 2.5.0.14 · Maitree ExtraLight · local Case USB only",
+     hardwareValidated: false,
+     localOnly: true,
+-    baseVersion: "2.4.0.24",
++    baseVersion: "2.5.0.14",
+     capabilities: [
+-      "Uses the stock G2 2.4.0.24 container with the native-resolution Maitree ExtraLight font with Thai SARA AM and contextual vowel/tone positioning.",
++      "Uses the stock G2 2.5.0.14 container with the native-resolution Maitree ExtraLight font with Thai SARA AM and contextual vowel/tone positioning.",
+       "Accepted only through the charging-case USB writer; direct Bluetooth update remains blocked.",
+       "Hash-pinned and structurally verified, but not yet validated by a Case-USB hardware transfer.",
+     ],
+@@ -22,16 +22,16 @@ export const LOCAL_G2_TEMPLE_FLASH_TARGETS = Object.freeze([
+   // Same-version rollback, loaded from the verified local CDN download.
+   // Keep it independent of this older companion's hosted stock catalog.
+   Object.freeze({
+-    imageSha256: "363198f8d543a5c1181d8a213e9077285cb865700a1885c8dc7c1b9324fd0e05",
+-    mainSha256: "33f9eb7a47f996b8bcf34ac9df8bc2f7b698a6512cbf370d25b3215ad0dde298",
+-    mainBytes: 3700100,
+-    version: "2.4.0.24",
+-    reportedVersion: "2.4.0.24",
+-    label: "Stock Even Realities G2 2.4.0.24 · local Case USB rollback",
++    imageSha256: "f6a55cd1826634830cf054897c9e8dbfa56705054db7e71bafaef1af608b652e",
++    mainSha256: "9cdff7b287143c97ab47defa8f39a13b9aa5899c0b2847420770861d28ebffd9",
++    mainBytes: 3808116,
++    version: "2.5.0.14",
++    reportedVersion: "2.5.0.14",
++    label: "Stock Even Realities G2 2.5.0.14 · local Case USB rollback",
+     channel: "official",
+     hardwareValidated: false,
+     localOnly: true,
+-    baseVersion: "2.4.0.24",
++    baseVersion: "2.5.0.14",
+     capabilities: ["Original Even CDN image for same-version Case USB rollback."],
+   }),
+ ]);
+diff --git a/tests/firmware.test.mjs b/tests/firmware.test.mjs
+index 472f87a..8a14196 100644
+--- a/tests/firmware.test.mjs
++++ b/tests/firmware.test.mjs
+@@ -194,19 +194,19 @@ test("recognizes the exact reviewed CFW trust pin", () => {
+   );
+ });
+
+-test("recognizes the exact local Thai G2 2.4.0.24 pin", () => {
++test("recognizes the exact local Thai G2 2.5.0.14 pin", () => {
+   const thai = LOCAL_G2_TEMPLE_FLASH_TARGETS[0];
+   const trust = classifyG2Firmware(thai.imageSha256);
+   assert.equal(trust.trust, "local-hash-pinned");
+-  assert.equal(trust.baseVersion, "2.4.0.24");
++  assert.equal(trust.baseVersion, "2.5.0.14");
+   assert.equal(trust.capabilities.some((value) => /Thai SARA AM/i.test(value)), true);
+ });
+
+-test("recognizes local 2.4.0.24 rollback as official stock", () => {
++test("recognizes local 2.5.0.14 rollback as official stock", () => {
+   const stock = LOCAL_G2_TEMPLE_FLASH_TARGETS.find((target) => target.channel === "official");
+   const trust = classifyG2Firmware(stock.imageSha256);
+   assert.equal(trust.channel, "official");
+   assert.equal(trust.trust, "official-pinned");
+-  assert.equal(trust.version, "2.4.0.24");
++  assert.equal(trust.version, "2.5.0.14");
+   assert.equal(stock.localOnly, true);
+ });

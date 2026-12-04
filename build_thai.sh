@@ -6,14 +6,14 @@ G2FLASH_ROOT="${G2FLASH_ROOT:-$ROOT/third_party/g2flash}"
 G2FLASH_COMMIT="877c8d9490db0d3717ca012dd0f54556af3701bd"
 CACHE="$ROOT/.cache"
 BUILD="$ROOT/build"
-STOCK="$CACHE/g2_2.4.0.24.bin"
+STOCK="$CACHE/g2_2.5.0.14.bin"
 FONT="$ROOT/fonts/maitree/Maitree-ExtraLight.ttf"
 FONT_BLOB="$BUILD/thai_font.bin"
 PATCH_SPEC="$ROOT/patches/thai_patches.json"
-OUTPUT="$BUILD/g2_2.4.0.24_thai.bin"
+OUTPUT="$BUILD/g2_2.5.0.14_thai.bin"
 
-FW_URL="https://cdn-az.evenrealities.com/firmware/a0d486afe862a9121657477b98667c95.bin"
-FW_SHA256="363198f8d543a5c1181d8a213e9077285cb865700a1885c8dc7c1b9324fd0e05"
+FW_URL="https://cdn-az.evenrealities.com/firmware/c012331bc3a6f6842c0a999cf7df27c5.bin"
+FW_SHA256="f6a55cd1826634830cf054897c9e8dbfa56705054db7e71bafaef1af608b652e"
 FONT_SHA256="aaa310f9bc913882863b1d39bd70978b7d068ac831ef3789bd921f781392343d"
 
 UPDATE_PATCHES=0
@@ -83,7 +83,7 @@ g2flash_dirty="$(git -C "$G2FLASH_ROOT" status --porcelain --untracked-files=all
   exit 1
 }
 
-fetch_verified "$FW_URL" "$STOCK" "$FW_SHA256" "stock G2 2.4.0.24 firmware"
+fetch_verified "$FW_URL" "$STOCK" "$FW_SHA256" "stock G2 2.5.0.14 firmware"
 
 if [[ "$UPDATE_PATCHES" -eq 1 ]]; then
   [[ -f "$FONT" ]] || {

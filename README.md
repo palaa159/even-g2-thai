@@ -1,6 +1,6 @@
 # g2-thai
 
-`g2-thai` patches the Even Realities G2 2.4.0.24 firmware with a Thai bitmap
+`g2-thai` patches the Even Realities G2 2.5.0.14 firmware with a Thai bitmap
 fallback font. It uses Maitree ExtraLight at native pixel resolution and preserves the stock
 LVGL/FreeType paths for Latin, Japanese, and other unrelated glyphs.
 
@@ -9,7 +9,7 @@ vendor image from Even's CDN, verifies its SHA-256, applies a committed binary
 patch, verifies every EVENOTA checksum, and writes:
 
 ```text
-build/g2_2.4.0.24_thai.bin
+build/g2_2.5.0.14_thai.bin
 ```
 
 ## Build
@@ -72,6 +72,10 @@ python3 even_firmware.py --r1 --serial YOUR_R1_SERIAL --json
 
 The first command saves the login in macOS Keychain; later G2 and R1 requests
 reuse it. The client prints metadata and URLs without downloading or flashing.
+The client's recovered app header is still `2.4.0`. Discovery of the current
+`2.5.0.14` release used the authenticated `check_latest_firmware` endpoint
+and signed app version `2.5.0`. The `--firmware-version` flag validates the
+version offered by the server. See the [current rebase](docs/rebases/2.5.0.14.md).
 See the [firmware URL guide](docs/firmware-download.md) for version overrides,
 login removal, environment variables and tests, and the
 [Android 2.4.0 protocol evidence](docs/protocol.md) for the recovered request contract.
@@ -88,25 +92,24 @@ Hardware flashes use the charging-case USB writer from AM-Guru's
 `evenRealities-webflasher`, vendored as a submodule at
 `third_party/evenRealities-webflasher` and carried as
 [`patches/webflasher_case_usb_thai.patch`](patches/webflasher_case_usb_thai.patch)
-on top of pinned upstream commit `c437fdf`. The patch adds an exact-hash
+on top of pinned upstream commit `c437fdf`. The patch adds exact-hash
 Case-USB pins for this artifact and its matching stock rollback image
 (`localTempleFlashTargets.js`); direct Bluetooth flashing stays rejected.
 
 The companion remains pinned to the reviewed revision with our local-file
 support. SybilSight's later removal of custom firmware support is not imported.
-The 2.4.0.24 stock provenance comes from the supplied Even update metadata;
-two Even CDN downloads matched byte-for-byte, including the published MD5 and
-size. See [`2.4.0.24 rebase evidence`](docs/rebases/2.4.0.24.md).
-Load either 2.4.0.24 image from disk; the vendored companion's catalog is older.
+The two Even CDN downloads of stock 2.5.0.14 matched byte-for-byte and agreed
+with the update API's size and MD5. See the [2.5.0.14 rebase evidence](docs/rebases/2.5.0.14.md).
+Load either 2.5.0.14 image from disk. The vendored companion's catalog predates this release.
 
 ```sh
 make webflasher
 make webflasher-serve
 ```
 
-The target initializes the submodule, applies the patch idempotently, and
-verifies that the writer pin matches the built artifact's bundle and main
-payload hashes. `make webflasher-serve` installs the committed WebFlasher
+The target initializes the submodule, applies the patch or upgrades existing
+2.4.0.24 and 2.4.1.4 pins, and verifies bundle and main payload hashes for both
+the Thai and stock rollback images. `make webflasher-serve` installs the committed WebFlasher
 dependencies with `npm ci` before starting Vite, so a fresh checkout does not
 fail with `vite: command not found`. Run the vendored project's own tests and
 production build inside the submodule before touching hardware.

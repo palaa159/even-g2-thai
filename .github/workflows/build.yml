@@ -26,6 +26,9 @@ jobs:
       - name: Install build dependencies
         run: python -m pip install -r requirements-dev.txt
 
+      - name: Initialize WebFlasher for upgrade regression tests
+        run: git submodule update --init --depth 1 -- third_party/evenRealities-webflasher
+
       - name: Build and verify
         run: make check
 

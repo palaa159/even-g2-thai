@@ -98,6 +98,10 @@ to use a different endpoint.
 
 The repository includes `even_firmware.py`, recovered from Android app 2.4.0,
 for authenticated G2/R1 URL discovery and optional macOS Keychain login reuse.
+Firmware offers depend on the signed app version. The 2.5.0.14 investigation
+used `common.versionName=2.5.0` and authenticated `check_latest_firmware`.
+`--firmware-version` validates the returned version. Preserve the recovered client contract and
+record any investigation-specific header or route override in versioned evidence.
 Start with the [firmware URL guide](firmware-download.md) and
 [2.4.0 protocol evidence](protocol.md). The worked 2.2.8 analysis below documents
 the recovery procedure; verify the contract again when the vendor app changes.
@@ -340,7 +344,7 @@ Current constants are:
 ```text
 APP_LOAD_ADDR = 0x00438000
 APP_PREAMBLE  = 0x20
-APP_MAX_END   = 0x007FE000  # authenticated for 2.4.0.24 only
+APP_MAX_END   = 0x007FE000  # authenticated independently for 2.5.0.14
 ```
 
 Do not assume these survive a future architecture or bootloader change. Verify
@@ -429,7 +433,7 @@ Run `g2flash.validate_firmware` on the final image. Confirm:
 - preamble low-24 length equals the staged main payload size;
 - internal zlib CRC-32 is current;
 - programmed end remains at or below the target's authenticated install boundary
-  (`0x007FE000` for 2.4.0.24; the older conservative estimate was `0x007F0000`).
+  (`0x007FE000` for 2.5.0.14).
 
 ### Component identity gate
 
@@ -491,8 +495,10 @@ retired from this project.
 
 ## Worked examples
 
+- [G2 2.5.0.14 rebase evidence](rebases/2.5.0.14.md) (current target)
+- [G2 2.4.1.4 rebase evidence](rebases/2.4.1.4.md)
+- [G2 2.4.0.24 rebase evidence](rebases/2.4.0.24.md)
 - [G2 2.3.2.14 rebase evidence](rebases/2.3.2.14.md)
-- [G2 2.4.0.24 rebase evidence](rebases/2.4.0.24.md) (current target)
 - [G2 2.3.0.24 rebase evidence](rebases/2.3.0.24.md)
 - [G2 2.2.10.10 rebase evidence](rebases/2.2.10.10.md)
 - [G2 2.2.8.4 rebase evidence](rebases/2.2.8.4.md)

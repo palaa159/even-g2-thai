@@ -12,9 +12,9 @@ from pathlib import Path
 import test_thai_device_path as device
 from unicorn import UC_HOOK_CODE
 
-LOOKUP = 0x00508B58
-XIP_ENTER = 0x0047A9EE
-XIP_EXIT = 0x0047AA04
+LOOKUP = 0x0050D4A4
+XIP_ENTER = 0x0047BFEE
+XIP_EXIT = 0x0047C004
 
 
 class FontFixture:

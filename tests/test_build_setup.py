@@ -108,6 +108,66 @@ class BuildSetupTests(unittest.TestCase):
         self.assertIn("g2flash not found at " + str(missing), result.stdout)
         self.assertFalse(self.helper.exists())
 
+    def test_webflasher_upgrades_existing_local_pins(self):
+        companion_dir = Path("third_party/evenRealities-webflasher")
+        source = ROOT / companion_dir
+        artifact = Path("build/g2_2.5.0.14_thai.bin")
+        stock = Path(".cache/g2_2.5.0.14.bin")
+        if not (source / ".git").exists() or not (ROOT / artifact).is_file():
+            self.skipTest("WebFlasher checkout and built Thai artifact required")
+
+        current_patch = Path("patches/webflasher_case_usb_thai.patch")
+        patch_spec = Path("patches/thai_patches.json")
+        upgrades = [
+            Path(f"patches/webflasher_case_usb_upgrade_{version}_to_2.5.0.14.patch")
+            for version in ("2.4.0.24", "2.4.1.4")
+        ]
+        fixtures = (Path("Makefile"), Path("tools/check_webflasher_pin.py"),
+                    current_patch, patch_spec, artifact, stock, *upgrades)
+        for fixture in fixtures:
+            destination = self.checkout / fixture
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / fixture, destination)
+
+        companion = self.checkout / companion_dir
+        self.git(self.checkout, "clone", "-q", "--shared", str(source), str(companion))
+        pinned_commit = self.git(ROOT, "rev-parse", f"HEAD:{companion_dir.as_posix()}")
+        self.git(companion, "checkout", "--detach", pinned_commit)
+        self.git(companion, "apply", str(self.checkout / current_patch))
+        unrelated = companion / "src/lib/catalogCoverage.js"
+        local_bytes = unrelated.read_bytes() + b"\n// Local edit to retain.\n"
+        unrelated.write_bytes(local_bytes)
+        setup = ["make", "-o", "build", "webflasher"]
+
+        for upgrade in upgrades:
+            with self.subTest(upgrade=upgrade.name):
+                self.git(companion, "apply", "--reverse", str(self.checkout / upgrade))
+                for apply_upgrade in (True, False):
+                    result = subprocess.run(setup, cwd=self.checkout, env=self.env, text=True,
+                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                            timeout=30)
+                    self.assertEqual(result.returncode, 0, result.stdout)
+                    self.assertIn("webflasher pin matches artifact", result.stdout)
+                    self.assertIn("webflasher pin matches stock rollback", result.stdout)
+                    self.assertEqual(f"applied {upgrade}" in result.stdout, apply_upgrade)
+                self.git(companion, "apply", "--reverse", "--check", str(self.checkout / current_patch))
+                self.assertEqual(unrelated.read_bytes(), local_bytes)
+
+        pin = companion / "src/lib/localTempleFlashTargets.js"
+        stock_sha = json.loads((ROOT / patch_spec).read_text())["base_sha256"]
+        text = pin.read_text()
+        for old, new in (
+            (stock_sha, "0" * 64),
+            ("mainBytes: 3808116,", 'mainBytes: "3808116",'),
+        ):
+            with self.subTest(stock_pin_field=old):
+                self.assertEqual(text.count(old), 1)
+                pin.write_text(text.replace(old, new))
+                result = subprocess.run(setup, cwd=self.checkout, env=self.env, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("pin drift detected for stock rollback", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

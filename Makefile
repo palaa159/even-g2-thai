@@ -1,5 +1,8 @@
 .PHONY: build patch test check webflasher webflasher-serve
 
+WEBFLASHER_DIR := third_party/evenRealities-webflasher
+WEBFLASHER_UPGRADES := $(wildcard patches/webflasher_case_usb_upgrade_*_to_2.5.0.14.patch)
+
 build:
 	./build_thai.sh
 
@@ -12,19 +15,23 @@ test: build
 check: build test
 
 webflasher: build
-	@test -e third_party/evenRealities-webflasher/.git || \
-	  git submodule update --init third_party/evenRealities-webflasher
-	@if [ -f third_party/evenRealities-webflasher/src/lib/localTempleFlashTargets.js ]; then \
-	  echo "webflasher patch already applied"; \
+	@test -e "$(WEBFLASHER_DIR)/.git" || git submodule update --init "$(WEBFLASHER_DIR)"
+	@if [ -f "$(WEBFLASHER_DIR)/src/lib/localTempleFlashTargets.js" ]; then \
+	  for upgrade in $(WEBFLASHER_UPGRADES); do \
+	    if git -C "$(WEBFLASHER_DIR)" apply --check "../../$$upgrade" 2>/dev/null; then \
+	      git -C "$(WEBFLASHER_DIR)" apply "../../$$upgrade" && echo "applied $$upgrade"; \
+	      exit $$?; \
+	    fi; \
+	  done; \
 	else \
-	  git -C third_party/evenRealities-webflasher checkout --detach c437fdf22b71c7e3c0b9de2b4669d8a4847ce919 && \
-	  git -C third_party/evenRealities-webflasher apply ../../patches/webflasher_case_usb_thai.patch && \
+	  git -C "$(WEBFLASHER_DIR)" checkout --detach c437fdf22b71c7e3c0b9de2b4669d8a4847ce919 && \
+	  git -C "$(WEBFLASHER_DIR)" apply ../../patches/webflasher_case_usb_thai.patch && \
 	  echo "applied patches/webflasher_case_usb_thai.patch"; \
 	fi
 	python3 tools/check_webflasher_pin.py
 
 webflasher-serve: webflasher
-	cd third_party/evenRealities-webflasher && \
+	cd "$(WEBFLASHER_DIR)" && \
 	if command -v npm >/dev/null 2>&1; then npm ci; \
 	else echo "need npm on PATH to install the package-lock-pinned WebFlasher dependencies" >&2; exit 1; fi && \
 	if command -v bun >/dev/null 2>&1; then bun run hardware; \

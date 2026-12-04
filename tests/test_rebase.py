@@ -1,4 +1,4 @@
-"""Authenticate the 2.4.0.24 mapping and preserve all stock components."""
+"""Authenticate the 2.5.0.14 mapping and preserve all stock components."""
 from __future__ import annotations
 
 import hashlib
@@ -19,18 +19,18 @@ from verify_firmware import verify
 class RebaseTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        stock = ROOT / ".cache/g2_2.4.0.24.bin"
+        stock = ROOT / ".cache/g2_2.5.0.14.bin"
         if not stock.exists():
             raise unittest.SkipTest("stock firmware cache absent")
         cls.stock = stock.read_bytes()
         cls.spec = json.loads((ROOT / "patches/thai_patches.json").read_text())
-        cls.record = json.loads((ROOT / "docs/rebases/2.4.0.24.json").read_text())
+        cls.record = json.loads((ROOT / "docs/rebases/2.5.0.14.json").read_text())
 
     def test_component_mapping_is_derived_from_new_container(self):
         index, offset, size = mainapp(self.stock)
-        self.assertEqual((index, offset, size), (5, 0xBEF35, 3700100))
+        self.assertEqual((index, offset, size), (5, 0xBF24D, 3808116))
         self.assertEqual(APP_LOAD_ADDR - offset - 128 - APP_PREAMBLE, G2_FILE_DELTA)
-        self.assertIn(b"s200_v2.4.0.24", self.stock)
+        self.assertIn(b"s200_v2.5.0.14", self.stock)
         self.assertEqual(hashlib.sha256(self.stock).hexdigest(), self.record["stock_sha256"])
         self.assertEqual(len(self.stock), self.record["stock_size"])
 
@@ -68,18 +68,18 @@ class RebaseTests(unittest.TestCase):
         callers = []
         for relative in range(APP_PREAMBLE, len(payload) - 3, 2):
             address = APP_LOAD_ADDR + relative - APP_PREAMBLE
-            if payload[relative:relative + 4] == encode_bl(address, 0x4758F0):
+            if payload[relative:relative + 4] == encode_bl(address, 0x476ED4):
                 callers.append(address)
-        self.assertEqual(callers, [0x476204, 0x476262])
+        self.assertEqual(callers, [0x4777E8, 0x477846])
 
     def test_decoder_dispatch_follows_both_stock_indirections(self):
-        load = 0x49F1F0
+        load = 0x4A0900
         self.assertEqual(self.stock[load - G2_FILE_DELTA:load - G2_FILE_DELTA + 4],
                          bytes.fromhex("dff86083"))
         literal = ((load + 4) & ~3) + 0x360
         storage = struct.unpack_from("<I", self.stock, literal - G2_FILE_DELTA)[0]
         decoder = struct.unpack_from("<I", self.stock, storage - G2_FILE_DELTA)[0]
-        self.assertEqual((literal, storage, decoder), (0x49F554, 0x7B9ED0, 0x49F307))
+        self.assertEqual((literal, storage, decoder), (0x4A0C64, 0x7D4158, 0x4A0A17))
         self.assertEqual(self.record["decoder_dispatch"],
                          dict(literal=f"0x{literal:08X}", storage=f"0x{storage:08X}",
                               thumb_entry=f"0x{decoder:08X}"))
@@ -94,7 +94,7 @@ class RebaseTests(unittest.TestCase):
         patched = apply_spec(self.stock, self.spec)
         _, offset, size = mainapp(self.stock)
         allowed = set(range(offset + 128, offset + 136))
-        for address in (0x476204, 0x476262, 0x49F1E4, 0x508B58):
+        for address in (0x4777E8, 0x477846, 0x4A08F4, 0x50D4A4):
             allowed.update(range(address - G2_FILE_DELTA, address - G2_FILE_DELTA + 4))
         changed = {i for i in range(offset + 128, offset + 128 + size)
                    if self.stock[i] != patched[i]}
@@ -102,7 +102,8 @@ class RebaseTests(unittest.TestCase):
 
     def test_install_limit_and_settings_are_authenticated_stock_literals(self):
         self.assertEqual(APP_MAX_END, 0x7FE000)
-        for literal, expected in ((0x44B210, 0x7FE000), (0x483830, 0x7FF000)):
+        for literal, expected in ((0x44B244, 0x7FE000), (0x484E48, 0x7FE000),
+                                  (0x484E30, 0x7FF000)):
             self.assertEqual(struct.unpack_from("<I", self.stock, literal - G2_FILE_DELTA)[0], expected)
         self.assertLess(int(self.spec["metadata"]["programmed_end"], 16), APP_MAX_END)
 
