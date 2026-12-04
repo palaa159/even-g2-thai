@@ -12,7 +12,17 @@
 #define FONT_DSC_MAGIC 0xA11D0001u
 #define FONT_BITMAP_MAGIC 0xA11D0002u
 #define FONT_DATA_MAGIC 0xA11D0003u
-#define LV_FONT_GLYPH_FORMAT_A8 0x08u
+#ifdef THAI_NATIVE_A1_PROBE
+/* The probe builder resolves these native descriptor pointers and uses the
+   firmware's own immutable-bitmap callback. The native table reserves ID 0. */
+#define THAI_NATIVE_DESCRIPTOR(index) (0xA11D0100u + (index))
+#define THAI_GLYPH_FORMAT 0x01u
+#define THAI_GLYPH_ID(codepoint) ((uint32_t)glyph_index_for(codepoint) + 1u)
+#else
+#define THAI_NATIVE_DESCRIPTOR(index) 0u
+#define THAI_GLYPH_FORMAT 0x08u
+#define THAI_GLYPH_ID(codepoint) (codepoint)
+#endif
 #define STOCK_CHAIN_BUILD_THUMB 0x00476ED5u
 #define LV_MALLOC_THUMB 0x00481E77u
 /* The stock letter helper loads its UTF-8 decoder through the double pointer
@@ -29,6 +39,7 @@
 #define GLYPH_DSC_GID_OFFSET 24u
 #define THAI_RUNTIME_MAGIC 0x43414854u
 #define THAI_CACHE_SLOTS 4u
+#define THAI_CACHE_RECENT 4u
 #define THAI_CACHE_BUDGET 8192u
 #define FONT_WORD_COUNT 9u
 
@@ -59,14 +70,15 @@ typedef struct {
     uint32_t clock;
     uint16_t slot_bytes;
     uint8_t slot_count;
-    uint8_t busy;
+    volatile uint8_t busy;
     thai_cache_slot_t slots[THAI_CACHE_SLOTS];
+    uint32_t recent[THAI_CACHE_RECENT];
     uint8_t pixels[];
 } thai_runtime_font_t;
 
 /* Exact 32-bit lv_font_t word layout for the authenticated LVGL 9.3 build. */
 #define FONT_WORDS(line_height, base_line, index) \
-    {FONT_DSC_MAGIC, FONT_BITMAP_MAGIC, 0u, line_height, base_line, 0u, 0u, 0u, index}
+    {FONT_DSC_MAGIC, FONT_BITMAP_MAGIC, 0u, line_height, base_line, 0u, THAI_NATIVE_DESCRIPTOR(index), 0u, index}
 
 __attribute__((used, aligned(4))) static const uint32_t thai_font_16[] = FONT_WORDS(25u, 8u, 0u);
 __attribute__((used, aligned(4))) static const uint32_t thai_font_20[] = FONT_WORDS(31u, 9u, 1u);
@@ -253,6 +265,19 @@ static void cache_store(thai_runtime_font_t *runtime, const thai_glyph_t *glyph,
     if(!runtime || runtime->busy || stride < glyph->box_w) return;
     uint32_t cache_stride = ((uint32_t)glyph->box_w + 3u) & ~3u;
     if(cache_stride * glyph->box_h > runtime->slot_bytes) return;
+    /* Track misses only. A glyph must recur before it can evict pixels. */
+    runtime->busy = 1u;
+    uint32_t *recent = runtime->recent;
+    bool seen = recent[0] == codepoint || recent[1] == codepoint ||
+                recent[2] == codepoint || recent[3] == codepoint;
+    recent[3] = recent[2];
+    recent[2] = recent[1];
+    recent[1] = recent[0];
+    recent[0] = codepoint;
+    if(!seen) {
+        runtime->busy = 0u;
+        return;
+    }
     uint32_t selected = 0;
     for(uint32_t slot = 0; slot < runtime->slot_count; slot++) {
         if(!runtime->slots[slot].codepoint) {
@@ -261,7 +286,6 @@ static void cache_store(thai_runtime_font_t *runtime, const thai_glyph_t *glyph,
         }
         if(runtime->slots[slot].stamp < runtime->slots[selected].stamp) selected = slot;
     }
-    runtime->busy = 1u;
     uint8_t *destination = cache_pixels(runtime, selected);
     if(stride == glyph->box_w && stride == cache_stride) {
         copy_bytes(destination, source, (uint32_t)stride * glyph->box_h);
@@ -296,10 +320,10 @@ bool thai_get_glyph_dsc(const uint32_t *font, void *glyph_dsc,
         words[1] = glyph->advance | ((uint32_t)glyph->box_w << 16);
         words[2] = glyph->box_h | ((uint32_t)(uint16_t)(int16_t)glyph->ofs_x << 16);
         words[3] = (uint16_t)(int16_t)glyph->ofs_y |
-                   (LV_FONT_GLYPH_FORMAT_A8 << 16);
+                   (THAI_GLYPH_FORMAT << 16);
         words[4] = 0;
         words[5] = 0;
-        words[6] = codepoint;
+        words[6] = THAI_GLYPH_ID(codepoint);
         words[7] = 0;
         return true;
     }
@@ -310,8 +334,8 @@ bool thai_get_glyph_dsc(const uint32_t *font, void *glyph_dsc,
     write_u16(out + 8, glyph->box_h);
     write_u16(out + 10, (uint16_t)(int16_t)glyph->ofs_x);
     write_u16(out + 12, (uint16_t)(int16_t)glyph->ofs_y);
-    out[GLYPH_DSC_FORMAT_OFFSET] = LV_FONT_GLYPH_FORMAT_A8;
-    write_u32(out + GLYPH_DSC_GID_OFFSET, codepoint);
+    out[GLYPH_DSC_FORMAT_OFFSET] = THAI_GLYPH_FORMAT;
+    write_u32(out + GLYPH_DSC_GID_OFFSET, THAI_GLYPH_ID(codepoint));
     return true;
 }
 

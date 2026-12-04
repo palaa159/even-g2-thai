@@ -59,6 +59,17 @@ The earlier user-supplied AMD font remains only for historical comparison tests.
 Its embedded copyright is "All rights reserved" with no license field; the
 existing permission covers this project's reproduction, not reuse elsewhere.
 
+## Rendering performance
+
+Run `make benchmark-blackwall` with the development requirements, Clang and
+Docker available. The target initializes the optional `third_party/blackwall`
+submodule and profiles the stock and patched 2.5.0.14 font routines. Use
+`make benchmark-blackwall BLACKWALL_ARGS=--smoke` for a short run.
+
+The [Blackwall benchmark and improvement plan](docs/thai-performance-blackwall.md)
+records the measurements, the reproduction steps and the remaining display
+tests on glasses.
+
 ## Firmware updates and rebasing
 
 Configure the extracted app constants locally as described in the
@@ -108,7 +119,7 @@ make webflasher-serve
 ```
 
 The target initializes the submodule, applies the patch or upgrades existing
-2.4.0.24 and 2.4.1.4 pins, and verifies bundle and main payload hashes for both
+2.4.0.24, 2.4.1.4 and original 2.5.0.14 pins, and verifies bundle and main payload hashes for both
 the Thai and stock rollback images. `make webflasher-serve` installs the committed WebFlasher
 dependencies with `npm ci` before starting Vite, so a fresh checkout does not
 fail with `vite: command not found`. Run the vendored project's own tests and

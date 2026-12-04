@@ -1,18 +1,32 @@
 // Exercise the real parser and final writer gate without a device connection.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { parseFirmwareInput } from "../third_party/evenRealities-webflasher/src/lib/firmware.js";
-import {
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const args = process.argv.slice(2);
+if (args.length !== 0 && args.length !== 2) {
+  throw new Error("Pass the experimental WebFlasher directory and candidate image together.");
+}
+const companion = args.length
+  ? pathToFileURL(resolve(args[0]) + "/")
+  : new URL("../third_party/evenRealities-webflasher/", import.meta.url);
+const candidate = args.length
+  ? pathToFileURL(resolve(args[1]))
+  : new URL("../build/g2_2.5.0.14_thai.bin", import.meta.url);
+const stock = new URL("../.cache/g2_2.5.0.14.bin", import.meta.url);
+const { parseFirmwareInput } = await import(new URL("src/lib/firmware.js", companion));
+const {
   assertPinnedTempleFlashCandidate,
   PogoFlashSafetyError,
-} from "../third_party/evenRealities-webflasher/src/lib/pogoFlashBridge.js";
+} = await import(new URL("src/lib/pogoFlashBridge.js", companion));
 
 for (const [path, channel] of [
-  ["../build/g2_2.5.0.14_thai.bin", "custom"],
-  ["../.cache/g2_2.5.0.14.bin", "official"],
+  [candidate, "custom"],
+  [stock, "official"],
 ]) {
-  const bytes = new Uint8Array(await readFile(new URL(path, import.meta.url)));
-  const firmware = await parseFirmwareInput(bytes, path.split("/").pop());
+  const bytes = new Uint8Array(await readFile(path));
+  const firmware = await parseFirmwareInput(bytes, path.pathname.split("/").pop());
   assert.equal(firmware.g2Version, "2.5.0.14");
   assert.equal(firmware.provenance.channel, channel);
   assert.equal(firmware.templeFlashEligible, true);
@@ -32,5 +46,12 @@ for (const [path, channel] of [
   firmware.fileSha256 = "0".repeat(64);
   await assert.rejects(assertPinnedTempleFlashCandidate(firmware), PogoFlashSafetyError);
   console.log(`Verified parser, writer pin and tamper rejection: ${path}`);
+}
+if (args.length) {
+  const releasePath = new URL("../build/g2_2.5.0.14_thai.bin", import.meta.url);
+  const bytes = new Uint8Array(await readFile(releasePath));
+  const release = await parseFirmwareInput(bytes, releasePath.pathname.split("/").pop());
+  assert.equal(release.templeFlashEligible, false);
+  await assert.rejects(assertPinnedTempleFlashCandidate(release), PogoFlashSafetyError);
 }
 console.log("WEBFLASHER_ARTIFACTS_OK");

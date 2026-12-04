@@ -122,15 +122,21 @@ the previous chunk 1..16 times. Edge padding is ignored outside the original
 glyph bounds. The reserved size-table word points to the shared palette.
 Chunks retain every bit; they do not replicate one sample across a block.
 
-The 27,304-byte font and 6,424-byte code end at `0x007FDE6C`, leaving 404 bytes
-below the authenticated `0x007FE000` flag. All five non-main components remain
+The 27,304-byte font and 6,632-byte code in 2.5.0.14 end at `0x007E1FE4`,
+leaving 114,716 bytes below the authenticated `0x007FE000` flag. All five non-main components remain
 stock. Exact local Case-USB bundle/main pins match this candidate and the
 same-version stock rollback. Custom BLE and Case staging remain blocked.
 
 Decoding writes directly into caller-owned A8 pixels with the original stride.
-It allocates no bitmap heap or scratch image. The bounded 8 KB runtime glyph
-cache, allocation-failure fallback, ownership and cache flush are preserved.
+Palette tiles expand four pixels at a time when the target is word-aligned;
+edge tiles and unaligned destinations use byte writes. The four-slot runtime
+cache admits a glyph after it appears among the preceding four misses.
+The pixel allocation budget remains 8 KB, and the recent-miss history takes
+16 bytes per runtime font. Allocation-failure fallback, ownership and cache
+flush are preserved.
 Shared copy/metric helpers avoid duplicated code to fit the firmware boundary.
+See the [Blackwall benchmark](thai-performance-blackwall.md) for the measured
+cost of bitmap expansion, cache hits and misses, and contextual text processing.
 
 ## Validation and previews
 

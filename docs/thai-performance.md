@@ -1,5 +1,8 @@
 # Thai rendering performance, 2.2.10.10
 
+For the native-resolution font on 2.5.0.14, see the
+[Blackwall benchmark and improvement plan](thai-performance-blackwall.md).
+
 Read when investigating dropped frames, changing glyph callbacks, rebuilding
 the performance candidate, or comparing it on hardware.
 

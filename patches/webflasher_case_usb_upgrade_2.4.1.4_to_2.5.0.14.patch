@@ -20,7 +20,7 @@ index 8738d53..08c3724 100644
 
  ### Direct Bluetooth update
 diff --git a/src/lib/localTempleFlashTargets.js b/src/lib/localTempleFlashTargets.js
-index 6d2bb2a..683b3bc 100644
+index 6d2bb2a..e50d399 100644
 --- a/src/lib/localTempleFlashTargets.js
 +++ b/src/lib/localTempleFlashTargets.js
 @@ -4,17 +4,17 @@
@@ -33,9 +33,9 @@ index 6d2bb2a..683b3bc 100644
 -    version: "2.4.1.4",
 -    reportedVersion: "2.4.1.4",
 -    label: "Thai G2 2.4.1.4 · Maitree ExtraLight · local Case USB only",
-+    imageSha256: "e696da77d7e6bdd14861d261f98788ec9a1fc5c666ed6bd08b1625566f1fabba",
-+    mainSha256: "983a8b19ff58f05c9955e0ccd2e8cb80f67ff4a435cb4d9af1f5df470458a5d4",
-+    mainBytes: 3841844,
++    imageSha256: "d60e723a4fda6fe17ad1ca6b82058750db45a1751146a0da1308cebf2086690b",
++    mainSha256: "2ad3f612f993484f9a57aef77e66c4c1ee4804344d69b11e62d0b378fd333148",
++    mainBytes: 3842052,
 +    version: "2.5.0.14",
 +    reportedVersion: "2.5.0.14",
 +    label: "Thai G2 2.5.0.14 · Maitree ExtraLight · local Case USB only",

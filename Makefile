@@ -1,4 +1,4 @@
-.PHONY: build patch test check webflasher webflasher-serve
+.PHONY: build patch test check benchmark-blackwall webflasher webflasher-serve
 
 WEBFLASHER_DIR := third_party/evenRealities-webflasher
 WEBFLASHER_UPGRADES := $(wildcard patches/webflasher_case_usb_upgrade_*_to_2.5.0.14.patch)
@@ -13,6 +13,10 @@ test: build
 	python3 -m unittest discover -s tests -v
 
 check: build test
+
+benchmark-blackwall: build
+	@test -e third_party/blackwall/.git || git submodule update --init third_party/blackwall
+	python3 tools/profile_thai_blackwall.py $(BLACKWALL_ARGS)
 
 webflasher: build
 	@test -e "$(WEBFLASHER_DIR)/.git" || git submodule update --init "$(WEBFLASHER_DIR)"

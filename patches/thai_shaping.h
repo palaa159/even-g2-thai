@@ -41,6 +41,9 @@ static uint32_t previous_thai(const char *text, uint32_t end) {
 
 static uint32_t shape_thai(const char *text, uint32_t cp, uint32_t next, uint32_t end) {
     if(cp < 0x0E01u || cp > 0x0E5Bu || end < 3u) return cp;
+    /* This set is the only set of current scalars that can change below. */
+    if(!(cp >= 0x0E0Du && cp <= 0x0E10u) && cp != 0x0E2Cu &&
+       cp != SARA_AM && !is_combining_mark(cp)) return cp;
     uint32_t previous = previous_thai(text, end - 3u);
     uint32_t base = is_combining_mark(previous) && end >= 6u ? previous_thai(text, end - 6u) : previous;
     int tall = base == 0x0E1Bu || base == 0x0E1Du || base == 0x0E1Fu;

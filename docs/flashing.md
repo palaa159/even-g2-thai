@@ -21,7 +21,7 @@ build/g2_2.5.0.14_thai.bin
 
 `make webflasher` verifies that the exact whole-bundle and Apollo-main hashes
 are present in the Case-USB writer. A mismatched file cannot be selected for a
-write. It also upgrades the project's existing 2.4.0.24 or 2.4.1.4 companion
+write. It also upgrades the project's existing 2.4.0.24, 2.4.1.4, or original 2.5.0.14 companion
 patch in place when its update hunks apply cleanly. If local edits touch a pin
 hunk, reconcile the edits with the matching upgrade patch in `patches/` before
 running `make webflasher` again.

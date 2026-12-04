@@ -40,7 +40,7 @@ EMU_DONE = 0x00080000
 THAI_START = 0x0E00
 ALT_START = 0xF700
 THAI_RUNTIME_MAGIC = 0x43414854
-RUNTIME_HEADER_BYTES = 80
+RUNTIME_HEADER_BYTES = 96
 
 
 def _main_payload(artifact: bytes) -> bytes:
@@ -384,6 +384,7 @@ class ThaiDevicePathTests(unittest.TestCase):
         codepoint = 0x0E01
         first = self.render_glyph(layout, runtime, codepoint)
         self.assertTrue(any(first))
+        self.assertEqual(self.render_glyph(layout, runtime, codepoint), first)
         bitmap_offset, _, box_w, box_h, _, _ = compact_glyph_record(self.compact_blob, 3, codepoint)
         self.uc.mem_write(
             self.font_blob_address + bitmap_offset,
@@ -420,11 +421,39 @@ class ThaiDevicePathTests(unittest.TestCase):
         runtime, _slot_bytes = self.runtime_font(layout, slot_count=2)
         first, second, third = 0x0E01, 0x0E02, 0x0E04
         self.render_glyph(layout, runtime, first)
+        self.render_glyph(layout, runtime, first)
+        self.render_glyph(layout, runtime, second)
         self.render_glyph(layout, runtime, second)
         self.render_glyph(layout, runtime, first)
         self.render_glyph(layout, runtime, third)
+        self.render_glyph(layout, runtime, third)
         cached = {self.read_word(runtime + 48 + slot * 8) for slot in range(2)}
         self.assertEqual(cached, {first, third})
+
+    def test_cache_admits_reuse_without_filling_for_one_off_glyphs(self) -> None:
+        layout = self.font_arrays()[28]
+        runtime, _slot_bytes = self.runtime_font(layout)
+        for codepoint in (0x0E01, 0x0E02, 0x0E04, 0x0E07, 0x0E08):
+            self.assertTrue(any(self.render_glyph(layout, runtime, codepoint)))
+        self.assertEqual(self.read_word(runtime + 40), 0)
+        # A glyph still in the last four misses qualifies on its second use.
+        self.render_glyph(layout, runtime, 0x0E02)
+        self.assertEqual(self.read_word(runtime + 40), 1)
+        self.assertEqual(self.read_word(runtime + 48), 0x0E02)
+
+    def test_cache_warms_a_rotation_of_four_glyphs(self) -> None:
+        layout = self.font_arrays()[28]
+        runtime, _slot_bytes = self.runtime_font(layout)
+        glyphs = (0x0E01, 0x0E02, 0x0E04, 0x0E07)
+        for codepoint in glyphs * 2:
+            self.render_glyph(layout, runtime, codepoint)
+        self.assertEqual(self.read_word(runtime + 40), len(glyphs))
+        cached = [self.read_word(runtime + 48 + slot * 8) for slot in range(4)]
+        self.assertCountEqual(cached, glyphs)
+        for codepoint in glyphs:
+            self.render_glyph(layout, runtime, codepoint)
+        self.assertEqual(self.read_word(runtime + 40), 2 * len(glyphs))
+        self.assertEqual([self.read_word(runtime + 48 + slot * 8) for slot in range(4)], cached)
 
     def test_busy_runtime_falls_back_without_mutating_cache(self) -> None:
         layout = self.font_arrays()[28]
@@ -437,6 +466,7 @@ class ThaiDevicePathTests(unittest.TestCase):
             {0},
         )
         self.assertEqual(self.uc.mem_read(runtime + 47, 1), b"\1")
+        self.assertEqual(bytes(self.uc.mem_read(runtime + 80, 16)), bytes(16))
 
 
 if __name__ == "__main__":

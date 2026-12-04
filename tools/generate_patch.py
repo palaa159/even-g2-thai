@@ -115,9 +115,9 @@ def mainapp(image: bytes) -> tuple[int, int, int]:
     raise ValueError("main-app component not found")
 
 
-def compile_hook(helper: Path, source: Path) -> dict[str, object]:
+def compile_hook(helper: Path, source: Path, *compiler_flags: str) -> dict[str, object]:
     process = subprocess.run(
-        [sys.executable, str(helper), str(source), "--json"],
+        [sys.executable, str(helper), str(source), "--json", *compiler_flags],
         check=False,
         capture_output=True,
         text=True,
@@ -305,6 +305,7 @@ def build_spec(stock: bytes, font_blob: bytes, build: dict[str, object]) -> dict
             "font_blob_offset_in_append": font_offset - old_size,
             "font_blob_bytes": len(font_blob),
             "font_storage": "full-resolution A1; lossless row/tile storage; eight sizes",
+            "cache_admission_window": 4,
             "font_family": "Maitree ExtraLight 200",
             "font_blob_sha256": hashlib.sha256(font_blob).hexdigest(),
             "font_source_sha256": FONT_SHA256,

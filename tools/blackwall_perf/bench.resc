@@ -1,0 +1,9 @@
+include @/tool/observer.cs
+mach create "g2-thai-font-profile"
+machine LoadPlatformDescription @/tool/board.repl
+sysbus LoadBinary @/firmware/main.bin 0x438000
+sysbus LoadBinary @/case/ram.bin 0x20000000
+sysbus LoadBinary @/bench/stride.bin 0x20071134
+sysbus LoadBinary @/bench/guest.bin 0x20040000
+include @/tool/run.py
+quit
