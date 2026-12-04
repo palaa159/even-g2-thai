@@ -10,9 +10,9 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                                   uint call, uint returned, uint flush, bool detail)
         {
             var bus = machine.SystemBus;
-            // decode, lookup, Latin bitmap, Thai cache hit, Thai miss, Thai bypass, release.
-            var time = new ulong[7];
-            var calls = new ulong[7];
+            // decode, lookup, Latin bitmap, Thai hit, Thai miss, Thai bypass, release, Thai raw.
+            var time = new ulong[8];
+            var calls = new ulong[8];
             ulong start = 0, flushes = 0, glyphPixels = 0, bufferBytes = 0;
             int stage = -1;
             if(detail)
@@ -27,6 +27,13 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                         case 0x0050d3f7:
                             uint descriptor = (uint)cpu.GetRegister(0).RawValue;
                             uint draw = (uint)cpu.GetRegister(1).RawValue;
+                            if(draw == 0)
+                            {
+                                uint width = bus.ReadWord(descriptor + 6);
+                                glyphPixels += width * bus.ReadWord(descriptor + 8);
+                                stage = 7;
+                                break;
+                            }
                             uint dimensions = bus.ReadDoubleWord(draw + 4);
                             uint height = dimensions >> 16;
                             glyphPixels += (dimensions & 65535u) * height;

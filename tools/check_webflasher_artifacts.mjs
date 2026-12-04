@@ -49,9 +49,11 @@ for (const [path, channel] of [
 }
 if (args.length) {
   const releasePath = new URL("../build/g2_2.5.0.14_thai.bin", import.meta.url);
-  const bytes = new Uint8Array(await readFile(releasePath));
-  const release = await parseFirmwareInput(bytes, releasePath.pathname.split("/").pop());
-  assert.equal(release.templeFlashEligible, false);
-  await assert.rejects(assertPinnedTempleFlashCandidate(release), PogoFlashSafetyError);
+  const bytes = await readFile(releasePath);
+  const release = await parseFirmwareInput(new Uint8Array(bytes), releasePath.pathname.split("/").pop());
+  const sameImage = bytes.equals(await readFile(candidate));
+  assert.equal(release.templeFlashEligible, sameImage);
+  if (sameImage) await assertPinnedTempleFlashCandidate(release);
+  else await assert.rejects(assertPinnedTempleFlashCandidate(release), PogoFlashSafetyError);
 }
 console.log("WEBFLASHER_ARTIFACTS_OK");

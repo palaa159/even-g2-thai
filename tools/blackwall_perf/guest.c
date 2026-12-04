@@ -83,6 +83,18 @@ int text_pass(Word frame, int paint) {
                 return 0;
             }
             if (paint) {
+                if (glyph->font == THAI && glyph->format == 1u) {
+                    glyph->extra2 |= 1u;
+                    Word bitmap = invoke(BITMAP, (Word)glyph, 0, 0, 0);
+                    glyph->extra2 &= ~1u;
+                    if (!bitmap) {
+                        STATUS = index + 1001u;
+                        return 0;
+                    }
+                    *(Word *)(PIXELS + index * PIXEL_CAPACITY) = bitmap;
+                    invoke(RELEASE, (Word)glyph, 0, 0, 0);
+                    continue;
+                }
                 Word stride = glyph->width;
                 if (glyph->font == THAI && !CONFIG.tight_stride) {
                     stride = (stride + 3u) & ~3u;

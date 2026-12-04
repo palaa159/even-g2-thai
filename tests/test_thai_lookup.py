@@ -3,7 +3,7 @@ import struct
 import unittest
 
 from font_perf_fixture import FontFixture, LOOKUP
-from maitree_shaping import ALT_COUNT, GLYPH_COUNT, TAG_START
+from maitree_shaping import ALT_COUNT, GLYPH_COUNT, TAG_START, record_index
 
 
 class ThaiLookupTests(unittest.TestCase):
@@ -11,13 +11,15 @@ class ThaiLookupTests(unittest.TestCase):
         self.f = FontFixture()
 
     def test_covered_thai_skips_native_callbacks_and_xip_guards(self):
+        native = self.f.vm.native_layout
         for runtime in (False, True):
             for size in self.f.fonts:
                 root, _ = self.f.chain(size=size, runtime=runtime)
                 result, raw = self.f.lookup(root, 0xE01)
                 self.assertEqual(result, 1)
-                self.assertEqual(raw[14:16], b'\x08\x00')
-                self.assertEqual(struct.unpack_from('<I', raw, 24)[0], 0xE01)
+                self.assertEqual(raw[14:16], b'\x01\x00' if native else b'\x08\x00')
+                glyph = record_index(0xE01) + 1 if native else 0xE01
+                self.assertEqual(struct.unpack_from('<I', raw, 24)[0], glyph)
         self.assertEqual(self.f.callbacks, [])
         self.assertEqual(self.f.guards, [])
 

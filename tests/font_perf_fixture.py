@@ -28,7 +28,7 @@ class FontFixture:
             device.ThaiDevicePathTests.setUpClass()
             self.vm = device.ThaiDevicePathTests()
             # Isolate class-level data from subsequent baseline/candidate VMs.
-            for key in ("payload", "font_blob", "font_blob_address"):
+            for key in ("payload", "font_blob", "font_blob_address", "native_layout"):
                 setattr(self.vm, key, getattr(device.ThaiDevicePathTests, key))
         finally:
             device.ARTIFACT, device.SPEC = original_artifact, original_spec

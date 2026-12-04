@@ -9,7 +9,7 @@ from pathlib import Path
 import struct
 import sys
 
-from build_native_a1_probe import NATIVE_BITMAP_THUMB, ROOT, pack_a1
+from native_a1_atlas import NATIVE_BITMAP_THUMB, pack_a1
 from font_blob import ALT_START, SIZES
 from generate_patch import APP_LOAD_ADDR, APP_PREAMBLE, mainapp
 from maitree_shaping import ALIASES, NATIVE, TAG_START, adjustment, record_index, rounded_units, shape_for_preview
@@ -17,12 +17,12 @@ from native_font_record import glyph_record
 from pixel_codec import decode_native_bitmap
 from verify_firmware import verify
 
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 from test_thai_device_path import ThaiDevicePathTests
 
 FONT_WORDS = struct.Struct("<9I")
 GLYPH = struct.Struct("<IHHHhhBBIIII")
-NATIVE_DRAW_STRIDE_SLOT = 0x20071134
 
 
 def find_fonts(main: bytes, atlas_end: int) -> dict[int, tuple[int, int, int]]:
@@ -52,15 +52,24 @@ def points() -> tuple[list[int], set[int]]:
 def verify_probe(folder: Path, blob: bytes) -> dict[str, int | str]:
     meta = json.loads((folder / "layout.json").read_text())
     ota = (folder / "native-a1-probe-ota.bin").read_bytes()
+    _, start, size = mainapp(ota)
+    main = ota[start + 128 + APP_PREAMBLE:start + 128 + size]
+    if (sha256(main).hexdigest() != meta["main_sha256"] or
+            main != (folder / "main.bin").read_bytes()):
+        raise ValueError("Prototype OTA, main payload, and manifest disagree")
+    return verify_ota(ota, blob, meta, meta["ota_sha256"])
+
+
+def verify_ota(ota: bytes, blob: bytes, layout: dict, expected_sha256: str) -> dict[str, int | str]:
     verify(ota)
+    digest = sha256(ota).hexdigest()
+    if digest != expected_sha256:
+        raise ValueError("Native A1 OTA digest differs from its manifest")
     _, start, size = mainapp(ota)
     payload = ota[start + 128:start + 128 + size]
     main = payload[APP_PREAMBLE:]
-    if (sha256(ota).hexdigest() != meta["ota_sha256"] or
-            sha256(main).hexdigest() != meta["main_sha256"] or main != (folder / "main.bin").read_bytes()):
-        raise ValueError("Prototype OTA, main payload, and manifest disagree")
-    atlas = int(meta["atlas_address"], 16)
-    atlas_end = atlas + meta["atlas"]
+    atlas = int(layout["atlas_address"], 16)
+    atlas_end = atlas + layout["atlas"]
     fonts = find_fonts(main, atlas_end)
     canonical, tagged = points()
 
@@ -70,7 +79,6 @@ def verify_probe(folder: Path, blob: bytes) -> dict[str, int | str]:
     # The raw path touches the mapped ITCM page even when draw_buf is null.
     vm.uc.mem_map(0, 0x1000)
     vm.uc.mem_write(0, b"\xa5" * 0x1000)
-    vm.write_words(NATIVE_DRAW_STRIDE_SLOT, [vm.flush_stub | 1])
     descriptor, draw, guarded = vm.alloc(32), vm.alloc(32), vm.alloc(4096 + 16)
     vm.write_words(draw + 16, [guarded + 8])
 
@@ -104,7 +112,7 @@ def verify_probe(folder: Path, blob: bytes) -> dict[str, int | str]:
             pixels = bytes(vm.uc.mem_read(guarded, len(expected) + 16))
             if dest != draw or pixels != b"\xa5" * 8 + expected + b"\xa5" * 8:
                 raise ValueError(f"Native draw-buffer pixels or bounds differ at {context}")
-    return {"bundle_sha256": meta["ota_sha256"], "canonical_checks": len(canonical) * len(fonts),
+    return {"bundle_sha256": digest, "canonical_checks": len(canonical) * len(fonts),
             "contextual_checks": len(tagged) * len(fonts)}
 
 

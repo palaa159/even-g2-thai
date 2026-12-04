@@ -120,7 +120,7 @@ class BuildSetupTests(unittest.TestCase):
         patch_spec = Path("patches/thai_patches.json")
         upgrades = [
             Path(f"patches/webflasher_case_usb_upgrade_{version}_to_2.5.0.14.patch")
-            for version in ("2.4.0.24", "2.4.1.4")
+            for version in ("2.4.0.24", "2.4.1.4", "2.5.0.14_original", "2.5.0.14_tuned_a8")
         ]
         fixtures = (Path("Makefile"), Path("tools/check_webflasher_pin.py"),
                     current_patch, patch_spec, artifact, stock, *upgrades)

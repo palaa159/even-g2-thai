@@ -1,5 +1,5 @@
 diff --git a/src/lib/localTempleFlashTargets.js b/src/lib/localTempleFlashTargets.js
-index 683b3bc..e50d399 100644
+index 683b3bc..530d419 100644
 --- a/src/lib/localTempleFlashTargets.js
 +++ b/src/lib/localTempleFlashTargets.js
 @@ -5,8 +5,8 @@
@@ -8,9 +8,9 @@ index 683b3bc..e50d399 100644
 -    imageSha256: "e696da77d7e6bdd14861d261f98788ec9a1fc5c666ed6bd08b1625566f1fabba",
 -    mainSha256: "983a8b19ff58f05c9955e0ccd2e8cb80f67ff4a435cb4d9af1f5df470458a5d4",
 -    mainBytes: 3841844,
-+    imageSha256: "d60e723a4fda6fe17ad1ca6b82058750db45a1751146a0da1308cebf2086690b",
-+    mainSha256: "2ad3f612f993484f9a57aef77e66c4c1ee4804344d69b11e62d0b378fd333148",
-+    mainBytes: 3842052,
++    imageSha256: "efad8efcd4985c8bee068b97eefd6ccced4a77033c5ad0fbf8c1d1cb5ee670b1",
++    mainSha256: "0c5ec5e3006c1bd39fd12ade6daa4d3eb4db4b16758a7301deb10b287dfa88b6",
++    mainBytes: 3888712,
      version: "2.5.0.14",
      reportedVersion: "2.5.0.14",
      label: "Thai G2 2.5.0.14 · Maitree ExtraLight · local Case USB only",

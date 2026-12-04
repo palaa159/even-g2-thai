@@ -13,6 +13,10 @@ import zlib
 from pathlib import Path
 from pixel_codec import decode_native_bitmap
 from native_font_record import unpack_record, RECORD_SIZE
+from native_a1_atlas import (
+    DESCRIPTOR_MAGIC, NATIVE_BITMAP_ANCHOR, NATIVE_BITMAP_THUMB,
+    NATIVE_FONT_DESCRIPTOR, build_atlas,
+)
 from maitree_shaping import GLYPH_COUNT
 
 STOCK_SHA256 = "f6a55cd1826634830cf054897c9e8dbfa56705054db7e71bafaef1af608b652e"
@@ -151,7 +155,9 @@ def replace_words(blob: bytearray, old: int, new: int, expected: int) -> None:
         blob[offset : offset + 4] = replacement
 
 
-def build_spec(stock: bytes, font_blob: bytes, build: dict[str, object]) -> dict[str, object]:
+def build_spec(
+    stock: bytes, font_blob: bytes, build: dict[str, object], *, native_a1: bool = False,
+) -> dict[str, object]:
     if hashlib.sha256(stock).hexdigest() != STOCK_SHA256:
         raise ValueError("stock firmware SHA-256 mismatch")
     if struct.unpack_from("<IHHHHI", font_blob) != (0x49414854, 5, 8, GLYPH_COUNT, RECORD_SIZE, 80):
@@ -196,7 +202,13 @@ def build_spec(stock: bytes, font_blob: bytes, build: dict[str, object]) -> dict
 
     dsc_address = code_base + function_offset(build, "thai_get_glyph_dsc") | 1
     replace_words(code, 0xA11D0004, dsc_address, expected=1)
-    bitmap_address = code_base + function_offset(build, "thai_get_glyph_bitmap") | 1
+    if native_a1:
+        native_entry = (NATIVE_BITMAP_THUMB & ~1) - G2_FILE_DELTA
+        if stock[native_entry:native_entry + len(NATIVE_BITMAP_ANCHOR)] != NATIVE_BITMAP_ANCHOR:
+            raise ValueError("Unexpected stock bitmap callback instructions")
+        bitmap_address = NATIVE_BITMAP_THUMB
+    else:
+        bitmap_address = code_base + function_offset(build, "thai_get_glyph_bitmap") | 1
     chain_address = code_base + function_offset(build, "thai_chain_build")
     lookup_address = code_base + function_offset(build, "thai_font_get_glyph_dsc")
     text_helper_address = code_base + function_offset(
@@ -206,7 +218,29 @@ def build_spec(stock: bytes, font_blob: bytes, build: dict[str, object]) -> dict
     replace_words(code, FONT_BITMAP_MAGIC, bitmap_address, 8)
     replace_words(code, FONT_DATA_MAGIC, font_base, 1)
 
-    new_size = font_offset + len(font_blob)
+    native_metadata = {}
+    extra = bytearray()
+    font_end = font_offset + len(font_blob)
+    if native_a1:
+        atlas, tables = build_atlas(font_blob)
+        atlas_addr = mram_addr(font_end)
+        extra.extend(atlas)
+        for index_size, table in enumerate(tables):
+            address = mram_addr(font_end + len(extra))
+            replace_words(code, DESCRIPTOR_MAGIC + index_size, address, 1)
+            # The injected descriptor callback supplies glyph indices and metrics.
+            extra.extend(NATIVE_FONT_DESCRIPTOR.pack(
+                atlas_addr, address + NATIVE_FONT_DESCRIPTOR.size, 0, 0, 0, 2 | (1 << 9)))
+            extra.extend(table)
+        native_metadata = {
+            "bitmap_backend": "native-a1",
+            "native_a1": {
+                "atlas": len(atlas),
+                "atlas_address": f"0x{atlas_addr:08X}",
+                "native_tables": len(extra) - len(atlas),
+            },
+        }
+    new_size = font_end + len(extra)
     programmed_end = mram_addr(new_size)
     if programmed_end > APP_MAX_END:
         raise ValueError(
@@ -215,7 +249,8 @@ def build_spec(stock: bytes, font_blob: bytes, build: dict[str, object]) -> dict
 
     append = bytearray(new_size - old_size)
     append[code_offset - old_size : code_offset - old_size + len(code)] = code
-    append[font_offset - old_size : font_offset - old_size + len(font_blob)] = font_blob
+    append[font_offset - old_size : font_end - old_size] = font_blob
+    append[font_end - old_size:] = extra
 
     data = bytearray(stock)
     operations: list[dict[str, object]] = []
@@ -304,8 +339,10 @@ def build_spec(stock: bytes, font_blob: bytes, build: dict[str, object]) -> dict
             "code_bytes": len(code),
             "font_blob_offset_in_append": font_offset - old_size,
             "font_blob_bytes": len(font_blob),
-            "font_storage": "full-resolution A1; lossless row/tile storage; eight sizes",
-            "cache_admission_window": 4,
+            "font_storage": ("full-resolution A1 atlas and native bitmap tables; eight sizes"
+                             if native_a1 else "full-resolution A1; lossless row/tile storage; eight sizes"),
+            "cache_admission_window": 0 if native_a1 else 4,
+            **native_metadata,
             "font_family": "Maitree ExtraLight 200",
             "font_blob_sha256": hashlib.sha256(font_blob).hexdigest(),
             "font_source_sha256": FONT_SHA256,
@@ -323,14 +360,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--font-blob", required=True, type=Path)
     parser.add_argument("--compiler-helper", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--legacy-a8", action="store_true", help="build the historical A8 benchmark image")
     return parser.parse_args()
 
 
 def main() -> int:
     args = parse_args()
     source = Path(__file__).resolve().parents[1] / "patches" / "thai_font.c"
-    build = compile_hook(args.compiler_helper, source)
-    spec = build_spec(args.stock.read_bytes(), args.font_blob.read_bytes(), build)
+    flags = () if args.legacy_a8 else ("-DTHAI_NATIVE_A1_PROBE=1",)
+    build = compile_hook(args.compiler_helper, source, *flags)
+    spec = build_spec(args.stock.read_bytes(), args.font_blob.read_bytes(), build,
+                      native_a1=not args.legacy_a8)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(spec["metadata"], indent=2, sort_keys=True))

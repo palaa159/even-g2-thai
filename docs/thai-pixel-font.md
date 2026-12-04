@@ -122,21 +122,16 @@ the previous chunk 1..16 times. Edge padding is ignored outside the original
 glyph bounds. The reserved size-table word points to the shared palette.
 Chunks retain every bit; they do not replicate one sample across a block.
 
-The 27,304-byte font and 6,632-byte code in 2.5.0.14 end at `0x007E1FE4`,
-leaving 114,716 bytes below the authenticated `0x007FE000` flag. All five non-main components remain
-stock. Exact local Case-USB bundle/main pins match this candidate and the
-same-version stock rollback. Custom BLE and Case staging remain blocked.
+The default renderer uses the stock A1 bitmap callback with a 28,536-byte
+immutable atlas and 17,952 bytes of native tables. It retains the 27,304-byte
+compact font and 6,804 bytes of injected code. The image ends at `0x007ED628`,
+leaving 68,056 bytes below the authenticated `0x007FE000` flag. All five non-main
+components match stock. Exact local Case-USB pins cover this image and the
+same-version stock rollback.
 
-Decoding writes directly into caller-owned A8 pixels with the original stride.
-Palette tiles expand four pixels at a time when the target is word-aligned;
-edge tiles and unaligned destinations use byte writes. The four-slot runtime
-cache admits a glyph after it appears among the preceding four misses.
-The pixel allocation budget remains 8 KB, and the recent-miss history takes
-16 bytes per runtime font. Allocation-failure fallback, ownership and cache
-flush are preserved.
-Shared copy/metric helpers avoid duplicated code to fit the firmware boundary.
-See the [Blackwall benchmark](thai-performance-blackwall.md) for the measured
-cost of bitmap expansion, cache hits and misses, and contextual text processing.
+The earlier A8 path expanded the same source bitmaps into a caller-owned
+buffer and used a four-slot runtime cache. Its code and measurements are
+available as comparison controls. See the [Blackwall benchmark](thai-performance-blackwall.md).
 
 ## Validation and previews
 
@@ -145,8 +140,9 @@ consonants including ท/ฑ, exact round-trip pixels for all 1,104 glyph/size
 entries, isolated-pixel/odd-edge positive controls, malformed streams and
 packed metrics. Pixel collision/line-box checks cover all 44 consonants with
 upper vowels, tones, lower vowels and SARA AM. Artifact emulation checks every
-native/alternate bitmap, contextual tag metrics, odd strides, unaligned
-descriptors, glyph cache behavior, UTF-8 offsets and native-script controls.
+native/alternate bitmap, contextual tag metrics, raw atlas pointers, bounded
+native draw-buffer unpacking, UTF-8 offsets and native-script controls.
+The legacy A8 controls cover odd strides and glyph cache behavior.
 
 Generated previews are offline pixel evidence. `build/maitree-comparison.png`
 compares the source font's shaped render with the fallback.

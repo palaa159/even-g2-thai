@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from build_native_a1_probe import pack_a1
+from native_a1_atlas import pack_a1
 
 
 class NativeA1PackingTests(unittest.TestCase):

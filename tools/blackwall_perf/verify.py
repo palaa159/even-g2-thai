@@ -8,11 +8,11 @@ import struct
 from PIL import Image
 
 from font_blob import HEADER, RECORD
-from maitree_shaping import adjustment, rounded_units, shape_for_preview
+from maitree_shaping import adjustment, record_index, rounded_units, shape_for_preview
 from render_preview import glyph_index
 from blackwall_perf.inputs import MAIN_BASE, NATIVE_FONT, SIZES
 
-STAGES = ("decode", "lookup", "latin_bitmap", "thai_hit", "thai_miss", "thai_bypass", "release")
+STAGES = ("decode", "lookup", "latin_bitmap", "thai_hit", "thai_miss", "thai_bypass", "release", "thai_raw")
 THAI_FONT = 0x20005000
 LATIN_FONT = 0x20001000
 THAI_FIRST, THAI_LAST = 0x0E00, 0x0E7F
@@ -40,7 +40,7 @@ def phase_diff(before, after):
     )
 
 
-def verify_measurements(log, case, frames, slots, cache_admission_window):
+def verify_measurements(log, case, frames, slots, cache_admission_window, native_a1):
     phases = parse_phases(log, case.frames)
     cache = OrderedDict()
     recent_misses = deque(maxlen=cache_admission_window)
@@ -49,12 +49,14 @@ def verify_measurements(log, case, frames, slots, cache_admission_window):
         start, middle, end = phases[3 * frame : 3 * frame + 3]
         layout, draw = phase_diff(start, middle), phase_diff(middle, end)
         count = sum(len(line) for line in lines)
-        hits, misses, bypassed, fills = 0, 0, 0, 0
+        hits, misses, bypassed, fills, raw = 0, 0, 0, 0, 0
         for line in lines:
             for original, shaped in zip(line, shape_for_preview(line), strict=True):
                 if not THAI_FIRST <= ord(original) <= THAI_LAST:
                     continue
-                if case.cache == "busy":
+                if native_a1:
+                    raw += 1
+                elif case.cache == "busy":
                     bypassed += 1
                 elif shaped in cache:
                     hits += 1
@@ -67,15 +69,16 @@ def verify_measurements(log, case, frames, slots, cache_admission_window):
                         if len(cache) > slots:
                             cache.popitem(last=False)
                     recent_misses.append(shaped)
+        thai = hits + misses + bypassed + raw
         if case.detail:
             assert layout["calls"] == dict.fromkeys(STAGES, 0) | {"decode": count, "lookup": count}
             assert draw["calls"] == dict(decode=count, lookup=count, release=count,
-                                         latin_bitmap=count-hits-misses-bypassed,
-                                         thai_hit=hits, thai_miss=misses, thai_bypass=bypassed)
+                                         latin_bitmap=count-thai, thai_hit=hits, thai_miss=misses,
+                                         thai_bypass=bypassed, thai_raw=raw)
             assert layout["flush_calls"] == 0 and draw["flush_calls"] == hits+misses+bypassed
             for section in (layout, draw):
                 assert 0 < sum(section["instructions"].values()) < section["total"]
-        measurements.append(dict(frame=frame+1, codepoints=count, thai=hits+misses+bypassed,
+        measurements.append(dict(frame=frame+1, codepoints=count, thai=thai,
                                  cache_fills=fills, cache_hits=hits,
                                  instructions=layout["total"]+draw["total"], layout=layout, draw=draw))
     return measurements
@@ -85,7 +88,7 @@ def packed_pixel(data, start, position):
     return ((data[start + position // 2] >> (0 if position & 1 else 4)) & 15) * 17
 
 
-def validate_pixels(directory, case, lines, height, baseline, font, stock):
+def validate_pixels(directory, case, lines, height, baseline, font, images, native_a1):
     state = json.loads((directory / "status.json").read_text())
     if not state["halted"] or state["status"] != 0xBABECAFE or state["cfsr"] or state["hfsr"]:
         raise ValueError(f"{case.name}: guest did not complete cleanly: {state}")
@@ -95,6 +98,7 @@ def validate_pixels(directory, case, lines, height, baseline, font, stock):
     _, _, _, glyphs, _, font_records = HEADER.unpack_from(font)
     assert len(raw_metrics) == sum(map(len, lines)) * 32
     assert len(raw_pixels) == (len(raw_metrics) // 32) * 4096
+    stock = images["stock"]
     native_desc = struct.unpack_from("<I", stock, NATIVE_FONT - MAIN_BASE + 24)[0] - MAIN_BASE
     native_bitmap, native_records, native_cmap, _, _, bitmap_format = struct.unpack_from("<4I2H", stock, native_desc)
     assert struct.unpack_from("<IHHIIHBx", stock, native_cmap - MAIN_BASE) == (32,95,1,0,0,0,2)
@@ -110,8 +114,9 @@ def validate_pixels(directory, case, lines, height, baseline, font, stock):
                 "<IHHHhhBBIIII", raw_metrics, pos*32)
             assert not entry and address in (LATIN_FONT, THAI_FONT)
             assert (address == THAI_FONT) == (THAI_FIRST <= ord(original) <= THAI_LAST)
+            offset = pos * 4096
             if address == THAI_FONT:
-                assert glyph == shaped and fmt == 8
+                assert (glyph, fmt) == ((record_index(shaped) + 1, 1) if native_a1 else (shaped, 8))
                 record = font_records + (index_size*glyphs + glyph_index(shaped))*RECORD.size
                 source, exp_adv, bw, bh, left, bottom, packed, present = RECORD.unpack_from(font, record)
                 dx, dy = adjustment(shaped)
@@ -126,8 +131,15 @@ def validate_pixels(directory, case, lines, height, baseline, font, stock):
                 assert (w,h,x,y) == (bw,bh,left,bottom)
                 expected = bytes(packed_pixel(stock, native_bitmap - MAIN_BASE + source, i) for i in range(w*h))
                 stride = w
-            offset = pos * 4096
-            actual = b"".join(raw_pixels[offset + gy*stride : offset + gy*stride + w] for gy in range(h))
+            if address == THAI_FONT and native_a1:
+                pointer = struct.unpack_from("<I", raw_pixels, offset)[0]
+                atlas_start = int(native_a1["atlas_address"], 16)
+                assert atlas_start <= pointer <= atlas_start + native_a1["atlas"] - (w * h + 7) // 8
+                start = pointer - MAIN_BASE
+                actual = bytes(255 if images["thai"][start + i // 8] & (128 >> (i % 8)) else 0
+                               for i in range(w * h))
+            else:
+                actual = b"".join(raw_pixels[offset + gy*stride : offset + gy*stride + w] for gy in range(h))
             assert actual == expected and any(actual), (case.name, row, original, pos)
             px, py = pen+x, 12 + height - baseline + row*step - h - y
             assert 0 <= px <= 576-w and 0 <= py <= 288-h, (case.name, row, original, px, py)

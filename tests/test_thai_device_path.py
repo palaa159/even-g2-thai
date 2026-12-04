@@ -13,9 +13,12 @@ glyph without writing outside their buffers."""
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import struct
 import sys
 import unittest
+from functools import cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,10 +26,12 @@ sys.path.insert(0, str(ROOT / "tools"))
 from compact_font import COMPACT_RECORD, expand_blob
 from pixel_codec import encode_bitmap
 from native_font_record import glyph_record as compact_glyph_record
+from native_a1_atlas import NATIVE_BITMAP_THUMB
 from maitree_shaping import shape_for_preview, ALT_COUNT, TAG_START, TAG_END, untag, adjustment, rounded_units
 from render_preview import glyph_index
 ARTIFACT = ROOT / "build" / "g2_2.5.0.14_thai.bin"
 SPEC = ROOT / "patches" / "thai_patches.json"
+COMPILER_HELPER = Path(os.environ.get("G2FLASH_ROOT", ROOT / "third_party/g2flash")) / "patches/build.py"
 
 LOAD = 0x437FE0
 LETTER_HELPER_SITE = 0x004A08F4
@@ -41,6 +46,16 @@ THAI_START = 0x0E00
 ALT_START = 0xF700
 THAI_RUNTIME_MAGIC = 0x43414854
 RUNTIME_HEADER_BYTES = 96
+
+
+@cache
+def _legacy_payload(font: bytes) -> bytes:
+    from apply_patches import apply_spec
+    from generate_patch import build_spec, compile_hook
+
+    stock = (ROOT / ".cache/g2_2.5.0.14.bin").read_bytes()
+    compiled = compile_hook(COMPILER_HELPER, ROOT / "patches/thai_font.c")
+    return _main_payload(apply_spec(stock, build_spec(stock, font, compiled)))
 
 
 def _main_payload(artifact: bytes) -> bytes:
@@ -63,14 +78,16 @@ class ThaiDevicePathTests(unittest.TestCase):
             raise unittest.SkipTest("unicorn not installed")
         if not ARTIFACT.exists():
             raise unittest.SkipTest("built Thai artifact absent")
-        cls.payload = _main_payload(ARTIFACT.read_bytes())
-        spec = json.loads(SPEC.read_text())
-        metadata = spec["metadata"]
+        cls.ota = ARTIFACT.read_bytes()
+        cls.payload = _main_payload(cls.ota)
+        cls.spec = json.loads(SPEC.read_text())
+        metadata = cls.spec["metadata"]
+        cls.native_layout = metadata.get("native_a1")
         cls.chain_wrapper_address = int(metadata["chain_wrapper_address"], 16)
         cls.font_blob_bytes = int(metadata["font_blob_bytes"])
         append = next(
             bytes.fromhex(patch["new"])
-            for patch in spec["patches"]
+            for patch in cls.spec["patches"]
             if patch["desc"].startswith("append Thai")
         )
         start = int(metadata["font_blob_offset_in_append"])
@@ -95,6 +112,18 @@ class ThaiDevicePathTests(unittest.TestCase):
         # One-instruction "bx lr" cache-flush stub in executable RAM.
         self.flush_stub = self.alloc(4)
         self.uc.mem_write(self.flush_stub, bytes.fromhex("7047"))
+        # The native renderer asks the draw-stride delegate for the glyph width.
+        self.write_words(0x20071134, [self.flush_stub | 1])
+
+    def use_legacy_bitmap_cache(self) -> None:
+        if not self.native_layout:
+            return
+        if not COMPILER_HELPER.is_file() or shutil.which("clang") is None:
+            self.skipTest("legacy A8 comparison requires the Thumb compiler helper and Clang")
+        self.payload = _legacy_payload(self.compact_blob)
+        self.native_layout = None
+        self.font_blob_address = LOAD + self.payload.index(self.compact_blob)
+        self.setUp()
 
     def alloc(self, size: int) -> int:
         address = self.ram_next
@@ -146,14 +175,19 @@ class ThaiDevicePathTests(unittest.TestCase):
     def font_arrays(self) -> dict[int, dict[str, int]]:
         """Locate the eight injected lv_font_t word blocks inside the payload by
         their pinned layout: {dsc|1, bitmap|1, 0, line_height, base_line, 0,
-        0, 0, size_index}."""
+        native_descriptor_or_zero, 0, size_index}."""
         expected_heights = {16: (25, 8), 20: (31, 9), 24: (37, 11), 28: (43, 13),
                             32: (49, 15), 36: (56, 17), 40: (61, 18), 48: (73, 22)}
         found: dict[int, dict[str, int]] = {}
-        for offset in range(0, len(self.payload) - 36, 4):
+        for offset in range(max(0, len(self.payload) - 0x20000) & ~3, len(self.payload) - 36, 4):
             words = struct.unpack_from("<9I", self.payload, offset)
             dsc, bitmap, zero, height, base, z1, z2, z3, index = words
-            if zero or z1 or z2 or z3 or index > 7:
+            if zero or z1 or z3 or index > 7:
+                continue
+            if self.native_layout:
+                if bitmap != NATIVE_BITMAP_THUMB or not LOAD < z2 < LOAD + len(self.payload):
+                    continue
+            elif z2:
                 continue
             if dsc & 1 != 1 or bitmap & 1 != 1 or dsc == bitmap:
                 continue
@@ -214,7 +248,7 @@ class ThaiDevicePathTests(unittest.TestCase):
         )
         box_w = struct.unpack_from("<H", self.uc.mem_read(dsc_buffer + 6, 2))[0]
         box_h = struct.unpack_from("<H", self.uc.mem_read(dsc_buffer + 8, 2))[0]
-        stride = (box_w + 3) & ~3
+        stride = box_w if self.native_layout else (box_w + 3) & ~3
         pixels = self.alloc(stride * box_h)
         self.uc.mem_write(pixels, bytes(stride * box_h))
         draw_desc = self.alloc(32)
@@ -280,6 +314,13 @@ class ThaiDevicePathTests(unittest.TestCase):
         self.assertEqual(self.read_word(next_ptr), 0x62)
 
     def test_every_glyph_rasterizes_within_bounds(self) -> None:
+        if self.native_layout:
+            from verify_native_a1_probe import verify_ota
+
+            report = verify_ota(self.ota, self.compact_blob, self.native_layout, self.spec["output_sha256"])
+            self.assertEqual(report["canonical_checks"], 1104)
+            self.assertEqual(report["contextual_checks"], 680)
+            return
         fonts = self.font_arrays()
         for size, layout in sorted(fonts.items()):
             for codepoint in [*range(THAI_START, THAI_START + 0x80), *range(ALT_START, ALT_START + ALT_COUNT)]:
@@ -379,6 +420,7 @@ class ThaiDevicePathTests(unittest.TestCase):
                 self.ram_next = saved
 
     def test_runtime_cache_hit_survives_erased_bitmap_source(self) -> None:
+        self.use_legacy_bitmap_cache()
         layout = self.font_arrays()[28]
         runtime, _slot_bytes = self.runtime_font(layout)
         codepoint = 0x0E01
@@ -417,6 +459,7 @@ class ThaiDevicePathTests(unittest.TestCase):
         self.assertTrue(any(rendered))
 
     def test_runtime_cache_evicts_least_recently_used_glyph(self) -> None:
+        self.use_legacy_bitmap_cache()
         layout = self.font_arrays()[28]
         runtime, _slot_bytes = self.runtime_font(layout, slot_count=2)
         first, second, third = 0x0E01, 0x0E02, 0x0E04
@@ -431,6 +474,7 @@ class ThaiDevicePathTests(unittest.TestCase):
         self.assertEqual(cached, {first, third})
 
     def test_cache_admits_reuse_without_filling_for_one_off_glyphs(self) -> None:
+        self.use_legacy_bitmap_cache()
         layout = self.font_arrays()[28]
         runtime, _slot_bytes = self.runtime_font(layout)
         for codepoint in (0x0E01, 0x0E02, 0x0E04, 0x0E07, 0x0E08):
@@ -442,6 +486,7 @@ class ThaiDevicePathTests(unittest.TestCase):
         self.assertEqual(self.read_word(runtime + 48), 0x0E02)
 
     def test_cache_warms_a_rotation_of_four_glyphs(self) -> None:
+        self.use_legacy_bitmap_cache()
         layout = self.font_arrays()[28]
         runtime, _slot_bytes = self.runtime_font(layout)
         glyphs = (0x0E01, 0x0E02, 0x0E04, 0x0E07)
@@ -456,6 +501,7 @@ class ThaiDevicePathTests(unittest.TestCase):
         self.assertEqual([self.read_word(runtime + 48 + slot * 8) for slot in range(4)], cached)
 
     def test_busy_runtime_falls_back_without_mutating_cache(self) -> None:
+        self.use_legacy_bitmap_cache()
         layout = self.font_arrays()[28]
         runtime, _slot_bytes = self.runtime_font(layout)
         self.uc.mem_write(runtime + 47, b"\1")

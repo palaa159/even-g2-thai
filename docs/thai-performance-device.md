@@ -13,24 +13,18 @@ It separates the SDK acknowledgement from the first camera frame showing
 the complete update. The SDK exposes plain text with wrapping and the native
 font size. [EvenHub display API](https://hub.evenrealities.com/docs/build/display)
 
-## Prepare the native A1 test build
+## Prepare the native A1 build
 
-The Blackwall dense Thai fixture reached the same submission counts as
-stock English. To prepare that exact experimental firmware and an isolated
-Case-USB companion, use a new pair of output directories.
+The standard WebFlasher build produces the exact native A1 image used in
+the Blackwall dense Thai fixture and the maintainer's on-glasses trial.
 
 ```sh
-make build
-python3 tools/build_native_a1_probe.py --output build/native-a1-probe
-python3 tools/prepare_native_a1_webflasher.py build/native-a1-probe --output build/native-a1-webflasher
-node tools/check_webflasher_artifacts.mjs build/native-a1-webflasher build/native-a1-probe/native-a1-probe-ota.bin
+make webflasher-serve
 ```
 
-The preparation step verifies the actual Thai pixels before pinning the
-diagnostic bundle and main payload in the isolated companion. The
-companion also has the verified 2.5.0.14 stock rollback pin. Build and
-serve it using its existing `npm ci` and `npm run dev` workflow.
-See the [flashing guide](flashing.md) for the separate device write.
+Select `build/g2_2.5.0.14_thai.bin` in WebFlasher. The build checks the
+Case USB pins for that file and the same-version stock rollback.
+See the [flashing guide](flashing.md) for the device write.
 
 ## Run the local preview
 

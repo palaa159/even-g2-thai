@@ -8,6 +8,7 @@ import struct
 
 from compact_font import expand_blob
 from font_blob import HEADER, RECORD, SIZE_RECORD
+from native_a1_atlas import NATIVE_BITMAP_THUMB
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = Path(__file__).resolve().parent
@@ -38,7 +39,7 @@ class Case:
     detail: bool = True
 
 
-def cases(smoke):
+def cases(smoke, native_a1=False):
     density = [Case(f"density-{25 * i}", quarters=i) for i in range(5)]
     comparison = [
         Case("stock-latin", quarters=0, firmware="stock"),
@@ -46,7 +47,7 @@ def cases(smoke):
         Case("varied-busy-16", cache="busy"),
     ]
     if smoke:
-        return [density[0], density[2], density[4], *comparison]
+        return [density[0], density[2], density[4], *comparison[:2 if native_a1 else 3]]
     sizes = [
         Case(f"{text}-{size}", size, text=text)
         for size in SIZES for text in ("varied", "repeat", "thrash")
@@ -64,7 +65,10 @@ def cases(smoke):
         for size in (16, 28, 48) for suffix, cache in (("", "normal"), ("-busy", "busy"))
     ]
     plain = [Case(name=f"{c.name}-plain", quarters=c.quarters, detail=False) for c in (density[0], density[2], density[4])]
-    return density + comparison + sizes + controls + plain
+    matrix = density + comparison + sizes + controls + plain
+    if native_a1:
+        return [case for case in matrix if case.cache == "normal" and not case.tight]
+    return matrix
 
 
 def bundle_main(bundle, expected_sha):
@@ -123,21 +127,30 @@ def compile_guest(bench):
     return symbols
 
 
-def thai_font_data(main, font, size):
+def thai_font_data(main, font, size, native_a1):
     index = SIZES.index(size)
     _, _, _, glyphs, _, record_start = HEADER.unpack_from(font)
     _, height, baseline, _ = SIZE_RECORD.unpack_from(font, HEADER.size + index * SIZE_RECORD.size)
-    suffix = struct.pack("<7I", 0, height, baseline, 0, 0, 0, index)
     layouts = []
-    for match in range(len(main) - 65536, len(main) - len(suffix) + 1):
-        if match < 8 or (match - 8) % 4 or main[match:match + len(suffix)] != suffix:
+    end = MAIN_BASE + len(main)
+    start = (len(main) - 0x20000) & ~3
+    for offset in range(start, len(main) - 35, 4):
+        dsc, bitmap, release, line, base, flags, descriptor, fallback, size_index = struct.unpack_from(
+            "<9I", main, offset)
+        if (release, line, base, flags, fallback, size_index) != (0, height, baseline, 0, 0, index):
             continue
-        dsc, bitmap = struct.unpack_from("<2I", main, match - 8)
-        if all(MAIN_BASE + len(main) - 65536 <= ptr < MAIN_BASE + len(main) and ptr & 1
-               for ptr in (dsc, bitmap)):
-            layouts.append(main[match - 8 : match + len(suffix)])
+        if not MAIN_BASE + start <= dsc < end or not dsc & 1:
+            continue
+        if native_a1:
+            if bitmap != NATIVE_BITMAP_THUMB or not MAIN_BASE + start <= descriptor < end:
+                continue
+        elif descriptor or not MAIN_BASE + start <= bitmap < end or not bitmap & 1:
+            continue
+        layouts.append(main[offset:offset + 36])
     if len(layouts) != 1:
         raise ValueError(f"Expected one injected font for {size}px, found {len(layouts)}")
+    if native_a1:
+        return layouts[0], height, baseline, 0
     offset = record_start + index * glyphs * RECORD.size
     records = list(RECORD.iter_unpack(font[offset : offset + glyphs * RECORD.size]))
     slot_bytes = max(((width + 3) & ~3) * rows for _, _, width, rows, _, _, _, present in records if present)
@@ -154,13 +167,13 @@ def row_text(case, row, frame, columns):
     )
 
 
-def prepare_case(directory, case, images, font, symbols):
+def prepare_case(directory, case, images, font, symbols, native_a1):
     main = images[case.firmware]
     native = NATIVE_FONT - MAIN_BASE
-    font_fields, height, baseline, slot_bytes = thai_font_data(images["thai"], font, case.size)
+    font_fields, height, baseline, slot_bytes = thai_font_data(images["thai"], font, case.size, native_a1)
     rows = min(6, 264 // height)
     columns = COLUMNS[SIZES.index(case.size)]
-    slot_count = min(4, 8192 // slot_bytes)
+    slot_count = min(4, 8192 // slot_bytes) if slot_bytes else 0
     if case.cache.isdigit():
         slot_count = min(slot_count, int(case.cache))
     ram = bytearray(0x8000)

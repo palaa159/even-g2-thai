@@ -7,12 +7,20 @@ read_when:
 
 # Thai rendering performance on G2 2.5.0.14
 
-At 16 px and 192 code points per frame, the tuned Thai build uses **19.8%
-fewer CPU instructions than stock English for varied Thai**. Distinct Thai
-consonants use **4.0% fewer**. The same 58 benchmark cases preserve glyph
-metrics and composed pixels between the original and tuned builds.
+The default native A1 build matches stock English's GPU submission counts
+in the integrated 96-code-point fixture. All 96 Thai glyphs used the
+stock bitmap path with zero synchronization fallbacks. The maintainer
+reported a noticeable improvement on glasses. The [integrated display
+results](#integrated-display-boundary) give the counts and test conditions.
 
-## Tuned build results
+The matched CPU-only smoke runs produced identical composed pixels in all
+five shared workloads. For varied 100% Thai at 16 px (192 code points),
+median guest work fell from 356,558 instructions with tuned A8 to 190,910
+with native A1, a 46.5% reduction. Each A1 frame had 192 raw Thai bitmap calls
+and zero Thai flush requests. Both English controls had identical counts
+before and after. These measurements cover font routines and the guest caller.
+
+## Historical A8 tuning results
 
 Medians from the matched 16 px renders. Both builds rendered identical
 input and used the same guest caller. The stock English control uses the
@@ -69,7 +77,9 @@ make benchmark-blackwall BLACKWALL_ARGS=--smoke
 make benchmark-blackwall
 ```
 
-The default output directory is `build/blackwall-profile-<timestamp>/`.
+The native A1 smoke run checks five workloads (English, 50% Thai, 100% Thai,
+stock English and repeated ก), three frames each. The default output
+directory is `build/blackwall-profile-<timestamp>/`.
 It contains a JSON report, per-frame CSV, logs, and 576×288 images composed
 from the guest’s glyph pixels. The container has no network and mounts
 temporary extracted firmware read-only. No firmware is included in the
@@ -83,27 +93,31 @@ The M55 guest calls the original UTF-8 and font paths at their
 2.5.0.14 addresses. It performs a layout-like pass with text decoding and
 descriptor lookup, followed by a draw-preparation pass that repeats both
 and calls bitmap dispatch and release. Latin uses the embedded 16 px
-native font. Thai uses the actual Maitree bitmaps, shaping, and cache in
-the patched image. Reported totals include the guest caller. The
+native font with a test-owned draw buffer. Thai uses the Maitree
+shaping and requests the native raw A1 pointer on the default image. The
+legacy A8 lane uses a test-owned draw buffer and Thai bitmap cache. Reported
+totals include the guest caller. The
 per-routine counters include the connecting Thumb call instruction.
 
-Each static workload uses three frames, starting with empty cache slots.
+Each static workload uses three frames.
 The scrolling fixture advances one row per frame and runs five frames.
-The cache observer distinguishes hits, misses, and bypass calls. Its
-counts are checked against a replay of the shaped glyph sequence, and the
-final cache stamp is checked against the number of hits and fills.
+The observer counts raw Thai calls and checks that the native path uses no
+bitmap cache or flush requests. For legacy A8 it checks hits, misses, bypasses
+and final cache state against a replay of the shaped glyph sequence.
 Observer-free repetitions check that instrumentation preserves the
 instruction totals and output. Independent host decoders check every
 final-frame glyph’s pixels and geometry. Glyph composition runs outside
 the measured guest.
 
 The fixture starts at the font APIs, with a test-owned draw buffer and
-cache-flush and stride callbacks. The report counts flush requests and
-draw-buffer bytes. It leaves GPU submission, real cache maintenance,
+cache-flush and stride callbacks for draw-buffer paths. It validates native
+raw pointers against the atlas and checks their pixels against the compact
+font source. The report counts flush requests and draw-buffer bytes. It
+leaves GPU submission, real cache maintenance,
 external XIP font timing, layout invalidation, screen transfer, and
 physical FPS unmeasured.
 
-## Baseline results
+## Historical A8 baseline
 
 ### Density and rendering stages
 
@@ -258,11 +272,11 @@ synchronized draw-buffer path even when its buffer pointer is aligned.
 The CPU-only benchmark exercises bitmap generation with a flush stub and
 therefore misses this per-glyph GPU submission and wait. [Ambiq label renderer](https://github.com/AmbiqMicro/LVGL/blob/827744ea0df395a96986baea7a75bf62c5b53164/src/draw/nema_gfx/lv_draw_nema_gfx_label.c)
 
-An experimental A1 atlas uses the stock bitmap callback at Thumb
+The native A1 atlas uses the stock bitmap callback at Thumb
 `0x004DC5B1` and immutable bitmap data. Isolated execution verified the
-actual prototype's descriptors, native raw pointer returns, and all
+actual image's descriptors, native raw pointer returns, and all
 1,104 unpacked Thai and contextual glyph bitmaps. The atlas occupies
-28,536 bytes and its native tables occupy 17,952 bytes. The prototype
+28,536 bytes and its native tables occupy 17,952 bytes. The image
 leaves 68,056 bytes below the OTA flag. Its fast-path texture submission
 used Nema A1 rather than A8. [Ambiq texture formats](https://github.com/AmbiqMicro/LVGL/blob/827744ea0df395a96986baea7a75bf62c5b53164/libs/nema_gfx/include/nema_graphics.h)
 
@@ -300,24 +314,22 @@ The model recorded zero synchronization fallbacks or GPU rejections.
 The dispatch-to-capture count includes other UI work in the same virtual
 scene. Native Japanese and physical timing remain unmeasured.
 
-Rebuild the separate prototype from the cached stock image and generated font.
+Rebuild and verify the default artifact with `make patch && make check`.
+To reproduce the original layout report and extracted main payload, run
+the diagnostic wrapper against the same generated font.
 
 ```sh
-make build
+make patch
 python3 tools/build_native_a1_probe.py --output build/native-a1-probe
 python3 tools/verify_native_a1_probe.py build/native-a1-probe
 ```
 
 Choose a new output directory when repeating the build.
 
-The probe verifies the stock bitmap callback, resolves the experimental font
-objects' bitmap and table pointers, and checks the resulting OTA container
-and MRAM bounds. The resulting image is a diagnostic build with its own
-bundle and main-payload hashes.
-The verifier compares raw returns, unpacked pixels, and geometry for 1,104
-canonical cases and 680 contextual cases. For an isolated Case-USB test
-checkout and the physical timing procedure, see the
-[on-glasses timing guide](thai-performance-device.md).
+The diagnostic OTA is byte-identical to the default firmware. Both checks
+compare raw pointers, unpacked pixels and geometry for 1,104 canonical
+cases and 680 contextual cases. For Case USB preparation and physical timing,
+see the [on-glasses timing guide](thai-performance-device.md).
 
 Blackwall pin
 [`f8f632a`](https://github.com/hmmhmmhm/blackwall/tree/f8f632ae0a8e6146dfbbe6279b440ac8c82ccefa).

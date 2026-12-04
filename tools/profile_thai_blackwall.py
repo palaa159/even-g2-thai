@@ -43,10 +43,10 @@ def runtime():
     return revision, execute
 
 
-def execute_case(bench, output, case, inputs, execute, cache_admission_window):
+def execute_case(bench, output, case, inputs, execute, cache_admission_window, native_a1):
     directory = bench / case.name
     directory.mkdir(mode=0o700)
-    frames, height, baseline, slots, slot_bytes = fixtures.prepare_case(directory, case, *inputs)
+    frames, height, baseline, slots, slot_bytes = fixtures.prepare_case(directory, case, *inputs, native_a1)
     lane = bench / case.firmware
     command = ["docker", "run", "--rm", "--pull=never", "--network", "none", "--memory", "512m",
                "--cpus", "1", "--pids-limit", "128", "--cap-drop", "ALL", "--security-opt", "no-new-privileges"]
@@ -71,8 +71,8 @@ def execute_case(bench, output, case, inputs, execute, cache_admission_window):
         if temporary_log.exists():
             log_file.write_bytes(temporary_log.read_bytes())
     lines = frames[-1]
-    image, metrics, count = verify.validate_pixels(directory, case, lines, height, baseline, inputs[1], inputs[0]["stock"])
-    measurements = verify.verify_measurements(log, case, frames, slots, cache_admission_window)
+    image, metrics, count = verify.validate_pixels(directory, case, lines, height, baseline, inputs[1], inputs[0], native_a1)
+    measurements = verify.verify_measurements(log, case, frames, slots, cache_admission_window, native_a1)
     verify.verify_cache(directory, case, measurements, slots)
     raster = hashlib.sha256(image.tobytes()).hexdigest()
     if case.name in {"density-0", "density-25", "density-50", "density-75", "density-100", "repeated-16"}:
@@ -142,14 +142,15 @@ def main():
     parser.add_argument("--patched", type=Path, default=ROOT / f"build/g2_{version}_thai.bin")
     parser.add_argument("--spec", type=Path, default=ROOT / "patches/thai_patches.json")
     parser.add_argument("--output", type=Path, default=ROOT / "build" / datetime.now().strftime("blackwall-profile-%Y%m%d-%H%M%S"))
-    parser.add_argument("--smoke", action="store_true", help="run six controls instead of the full profiling matrix")
+    parser.add_argument("--smoke", action="store_true", help="run the short profiling matrix")
     parser.add_argument("--jobs", type=int, choices=range(1,5), default=2)
     parser.add_argument("--case", action="append", help="run only the named case; repeat to select more")
     options = parser.parse_args()
     output = options.output.resolve()
     spec = json.loads(options.spec.read_text())
     cache_admission_window = spec["metadata"].get("cache_admission_window", 0)
-    cases = fixtures.cases(options.smoke)
+    native_a1 = spec["metadata"].get("native_a1")
+    cases = fixtures.cases(options.smoke, native_a1)
     if options.case:
         unknown = set(options.case) - {case.name for case in cases}
         if unknown:
@@ -163,13 +164,14 @@ def main():
         symbols = fixtures.compile_guest(bench)
         with ThreadPoolExecutor(max_workers=options.jobs) as workers:
             jobs = [workers.submit(execute_case, bench, output, case, (images, font, symbols),
-                                   execute, cache_admission_window)
+                                   execute, cache_admission_window, native_a1)
                     for case in cases]
             results = [job.result() for job in jobs]
     verify_pairs(results)
     report = dict(firmware=version, blackwall_commit=revision, runtime=IMAGE,
                   stock_sha256=spec["base_sha256"], patched_sha256=spec["output_sha256"],
                   guest_scope="CPU font calls in an isolated M55 with test caller and framebuffer composition on the host",
+                  bitmap_backend="native-a1" if native_a1 else "legacy-a8",
                   cache_admission_window=cache_admission_window,
                   cases=results)
     (output / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
