@@ -282,6 +282,23 @@ class ThaiDevicePathTests(unittest.TestCase):
         self.assertEqual(self.decode_step(text, 0), [0x61, 0x62, 1])
         self.assertEqual(self.decode_step(text, 2), [0x63, 0, 3])
 
+    def test_decoder_preserves_stock_fallback_offsets_and_active_slot(self) -> None:
+        for raw in (b"", b"A", "กข".encode(), "ก日".encode(), b"\xe0", b"\xe0\xb8",
+                    b"A\xe0\xb8", b"\xe0\xb8A", b"\xc3\xb1", "🙂".encode()):
+            with self.subTest(raw=raw):
+                text = self.alloc(len(raw) + 1)
+                self.uc.mem_write(text, raw + b"\0")
+                offset = self.alloc(4)
+                self.write_words(offset, [0])
+                decoder = self.read_word(self.read_word(DECODE_SLOT_INDIRECT))
+                letter = self.call(decoder, [text, offset])
+                end = self.read_word(offset)
+                next_letter = self.call(decoder, [text + end, 0]) if letter else 0
+                self.assertEqual(self.decode_step(text, 0), [letter, next_letter, end])
+        self.stub_return(self.flush_stub, ord("Z"))
+        self.write_words(self.read_word(DECODE_SLOT_INDIRECT), [self.flush_stub | 1])
+        self.assertEqual(self.decode_step(self.utf8("กข"), 0), [ord("Z"), ord("Z"), 0])
+
     def test_thai_tone_sara_am_pair_maps_to_alternate(self) -> None:
         text = self.utf8("น้ำ")
         # U+0E19 followed by U+0E49: no remap on the first pair.

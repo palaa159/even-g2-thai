@@ -7,11 +7,12 @@ read_when:
 
 # Thai rendering performance on G2 2.5.0.14
 
-The default native A1 build matches stock English's GPU submission counts
-in the integrated 96-code-point fixture. All 96 Thai glyphs used the
-stock bitmap path with zero synchronization fallbacks. The maintainer
-reported a noticeable improvement on glasses. The [integrated display
-results](#integrated-display-boundary) give the counts and test conditions.
+The default build combines native glyph metrics and a fast UTF-8 decoder.
+It uses 31% fewer CPU instructions than the first native A1 build in the
+192-code-point Thai fixture. The first A1 build matched stock English's
+GPU submission counts in the integrated 96-code-point fixture and improved
+dense Thai rendering in the maintainer's on-glasses trial. See the
+[integrated display results](#integrated-display-boundary).
 
 The matched CPU-only smoke runs produced identical composed pixels in all
 five shared workloads. For varied 100% Thai at 16 px (192 code points),
@@ -19,6 +20,57 @@ median guest work fell from 356,558 instructions with tuned A8 to 190,910
 with native A1, a 46.5% reduction. Each A1 frame had 192 raw Thai bitmap calls
 and zero Thai flush requests. Both English controls had identical counts
 before and after. These measurements cover font routines and the guest caller.
+
+## Native glyph metrics and fast UTF-8 decoding
+
+In the first A1 image, the 192-code-point varied Thai frame spent
+87,388 instructions in text decode and shaping, 60,480 in descriptor
+lookup and 7,680 in raw bitmap dispatch. The native bitmap is already the
+smallest of those three costs.
+
+| 16 px, 192 code points per frame | First A1 | Direct metrics only | Fast decode only | Current default |
+| --- | ---: | ---: | ---: | ---: |
+| English on patched firmware | 454,822 | 454,822 | 438,034 | 438,034 |
+| 50% Thai | 325,034 | 312,778 | 299,012 | 286,756 |
+| Varied Thai | 190,910 | 166,366 | 155,562 | 131,018 |
+| Repeated ก | 174,598 | 150,406 | 139,258 | 115,066 |
+
+The current default used 31% fewer instructions on varied Thai and
+left 67,744 bytes below the OTA flag. The direct-metrics and combined runs
+each completed 35 workload cases and 111 measured frames. All final-frame
+pixels and descriptors matched the first A1 build. Two direct-metrics
+containers timed out during shutdown after capturing complete guest results.
+Physical update latency and full GPU submission need separate measurements
+for these images.
+
+`--a1-direct-metrics` reads the stock-compatible glyph table for advance and
+geometry and reuses the same glyph index for the bitmap callback. Contextual
+placement still applies the original offsets. With direct metrics alone,
+both English controls used the same number of instructions as the first A1 image.
+
+`--a1-fast-decode` handles ASCII and Thai UTF-8 when the firmware's decoder
+slot resolves to the pinned stock function. Other byte sequences, including
+malformed Thai, retain stock decoding and offset behavior. In a separate
+decoder replay, the change reduced instructions by 40% for a Thai sentence
+and 38% for a mixed Thai, Japanese, English and emoji sentence. A Japanese
+sentence took 12% more decoder instructions. All four control sentences
+returned identical scalars and offsets.
+
+The generator enables both optimizations by default. Select one flag to
+measure that optimization by itself, or use `--baseline-a1` to reproduce
+the first A1 image. Regenerate `build/thai_font.bin` with `make patch` if needed.
+
+```sh
+lane=build/a1-baseline
+python3 tools/generate_patch.py --baseline-a1 \
+  --stock .cache/g2_2.5.0.14.bin --font-blob build/thai_font.bin \
+  --compiler-helper third_party/g2flash/patches/build.py --output "$lane/spec.json"
+python3 tools/apply_patches.py .cache/g2_2.5.0.14.bin "$lane/spec.json" "$lane/firmware.bin"
+python3 tools/profile_thai_blackwall.py --spec "$lane/spec.json" \
+  --patched "$lane/firmware.bin" --output "$lane/blackwall"
+```
+
+Use separate output directories for additional runs.
 
 ## Historical A8 tuning results
 
@@ -272,7 +324,7 @@ synchronized draw-buffer path even when its buffer pointer is aligned.
 The CPU-only benchmark exercises bitmap generation with a flush stub and
 therefore misses this per-glyph GPU submission and wait. [Ambiq label renderer](https://github.com/AmbiqMicro/LVGL/blob/827744ea0df395a96986baea7a75bf62c5b53164/src/draw/nema_gfx/lv_draw_nema_gfx_label.c)
 
-The native A1 atlas uses the stock bitmap callback at Thumb
+The first native A1 build used the stock bitmap callback at Thumb
 `0x004DC5B1` and immutable bitmap data. Isolated execution verified the
 actual image's descriptors, native raw pointer returns, and all
 1,104 unpacked Thai and contextual glyph bitmaps. The atlas occupies
@@ -315,8 +367,7 @@ The dispatch-to-capture count includes other UI work in the same virtual
 scene. Native Japanese and physical timing remain unmeasured.
 
 Rebuild and verify the default artifact with `make patch && make check`.
-To reproduce the original layout report and extracted main payload, run
-the diagnostic wrapper against the same generated font.
+Use the diagnostic wrapper to extract the main payload and layout report.
 
 ```sh
 make patch
@@ -324,7 +375,9 @@ python3 tools/build_native_a1_probe.py --output build/native-a1-probe
 python3 tools/verify_native_a1_probe.py build/native-a1-probe
 ```
 
-Choose a new output directory when repeating the build.
+Choose a new output directory when repeating the build. Pass
+`--baseline-a1` to the wrapper to reproduce the first A1 image used in the
+integrated display fixture.
 
 The diagnostic OTA is byte-identical to the default firmware. Both checks
 compare raw pointers, unpacked pixels and geometry for 1,104 canonical

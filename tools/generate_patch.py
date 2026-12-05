@@ -33,6 +33,10 @@ G2_FILE_DELTA = 0x378D13
 FONT_DSC_MAGIC = 0xA11D0001
 FONT_BITMAP_MAGIC = 0xA11D0002
 FONT_DATA_MAGIC = 0xA11D0003
+NATIVE_A1_FLAG = "-DTHAI_NATIVE_A1_PROBE=1"
+A1_DIRECT_METRICS_FLAG = "-DTHAI_A1_DIRECT_METRICS=1"
+A1_FAST_DECODE_FLAG = "-DTHAI_A1_FAST_DECODE=1"
+DEFAULT_A1_FLAGS = (NATIVE_A1_FLAG, A1_DIRECT_METRICS_FLAG, A1_FAST_DECODE_FLAG)
 HOOK_SITES = {
     0x004777E8: bytes.fromhex("ff f7 74 fb"),
     0x00477846: bytes.fromhex("ff f7 45 fb"),
@@ -360,17 +364,41 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--font-blob", required=True, type=Path)
     parser.add_argument("--compiler-helper", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--legacy-a8", action="store_true", help="build the historical A8 benchmark image")
-    return parser.parse_args()
+    baseline = parser.add_mutually_exclusive_group()
+    baseline.add_argument("--legacy-a8", action="store_true", help="build the historical A8 benchmark image")
+    baseline.add_argument("--baseline-a1", action="store_true", help="build the first native A1 image")
+    parser.add_argument("--a1-direct-metrics", action="store_true",
+                        help="use native tables to look up A1 glyph metrics")
+    parser.add_argument("--a1-fast-decode", action="store_true",
+                        help="add an ASCII and Thai fast path for the stock UTF-8 decoder")
+    args = parser.parse_args()
+    if (args.legacy_a8 or args.baseline_a1) and (args.a1_direct_metrics or args.a1_fast_decode):
+        parser.error("Choose either a baseline or A1 optimizations")
+    return args
 
 
 def main() -> int:
     args = parse_args()
     source = Path(__file__).resolve().parents[1] / "patches" / "thai_font.c"
-    flags = () if args.legacy_a8 else ("-DTHAI_NATIVE_A1_PROBE=1",)
+    if args.legacy_a8:
+        flags = ()
+    elif args.baseline_a1:
+        flags = (NATIVE_A1_FLAG,)
+    elif args.a1_direct_metrics or args.a1_fast_decode:
+        flags = (NATIVE_A1_FLAG,)
+        if args.a1_direct_metrics:
+            flags += (A1_DIRECT_METRICS_FLAG,)
+        if args.a1_fast_decode:
+            flags += (A1_FAST_DECODE_FLAG,)
+    else:
+        flags = DEFAULT_A1_FLAGS
     build = compile_hook(args.compiler_helper, source, *flags)
     spec = build_spec(args.stock.read_bytes(), args.font_blob.read_bytes(), build,
                       native_a1=not args.legacy_a8)
+    if A1_DIRECT_METRICS_FLAG in flags:
+        spec["metadata"]["glyph_metrics"] = "native-table"
+    if A1_FAST_DECODE_FLAG in flags:
+        spec["metadata"]["text_decode"] = "stock-guarded-ascii-thai"
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(spec["metadata"], indent=2, sort_keys=True))

@@ -15,8 +15,10 @@ font size. [EvenHub display API](https://hub.evenrealities.com/docs/build/displa
 
 ## Prepare the native A1 build
 
-The standard WebFlasher build produces the exact native A1 image used in
-the Blackwall dense Thai fixture and the maintainer's on-glasses trial.
+The standard WebFlasher build produces the combined native A1 image
+measured in Blackwall. The earlier A1 image was the one used in the
+maintainer's on-glasses trial. Use the timing harness below to measure the
+combined image on-device.
 
 ```sh
 make webflasher-serve

@@ -62,8 +62,9 @@ existing permission covers this project's reproduction, not reuse elsewhere.
 ## Rendering performance
 
 The default 2.5.0.14 build uses the stock bitmap callback with an immutable
-Thai A1 atlas. It reproduces the image that made dense Thai text feel more
-responsive in an on-glasses trial.
+Thai A1 atlas, reads glyph metrics from the native table, and has a fast
+path for ASCII and Thai UTF-8. It uses 31% fewer CPU instructions than the
+first A1 build in Blackwall's dense Thai fixture.
 
 Run `make benchmark-blackwall` with the development requirements, Clang and
 Docker available. The target initializes the optional `third_party/blackwall`
@@ -123,7 +124,7 @@ make webflasher-serve
 ```
 
 The target initializes the submodule, applies the patch or upgrades existing
-2.4.0.24, 2.4.1.4 and both previous 2.5.0.14 A8 pins, and verifies the native A1
+2.4.0.24, 2.4.1.4 and previous 2.5.0.14 A8 and A1 pins, and verifies the native A1
 bundle and stock rollback hashes. `make webflasher-serve` installs the committed WebFlasher
 dependencies with `npm ci` before starting Vite, so a fresh checkout does not
 fail with `vite: command not found`. Run the vendored project's own tests and

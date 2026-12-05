@@ -35,9 +35,11 @@ def main() -> int:
     parser.add_argument("--stock", type=Path, default=ROOT / ".cache/g2_2.5.0.14.bin")
     parser.add_argument("--font", type=Path, default=ROOT / "build/thai_font.bin")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--baseline-a1", action="store_true", help="reproduce the first native A1 image")
     args = parser.parse_args()
+    flags = (patch.NATIVE_A1_FLAG,) if args.baseline_a1 else patch.DEFAULT_A1_FLAGS
     build = patch.compile_hook(ROOT / "third_party/g2flash/patches/build.py",
-                               ROOT / "patches/thai_font.c", "-DTHAI_NATIVE_A1_PROBE=1")
+                               ROOT / "patches/thai_font.c", *flags)
     image, evidence = make_image(args.stock.read_bytes(), args.font.read_bytes(), build)
     main_image = image[evidence["payload_offset"] + patch.APP_PREAMBLE:]
     evidence["ota_sha256"] = hashlib.sha256(image).hexdigest()

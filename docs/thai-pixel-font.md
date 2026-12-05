@@ -124,8 +124,10 @@ Chunks retain every bit; they do not replicate one sample across a block.
 
 The default renderer uses the stock A1 bitmap callback with a 28,536-byte
 immutable atlas and 17,952 bytes of native tables. It retains the 27,304-byte
-compact font and 6,804 bytes of injected code. The image ends at `0x007ED628`,
-leaving 68,056 bytes below the authenticated `0x007FE000` flag. All five non-main
+compact font and 7,116 bytes of injected code. The descriptor callback reads
+metrics from the native table and applies the existing contextual offsets.
+The image ends at `0x007ED760`, leaving 67,744 bytes below the authenticated
+`0x007FE000` flag. All five non-main
 components match stock. Exact local Case-USB pins cover this image and the
 same-version stock rollback.
 

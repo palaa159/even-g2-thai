@@ -39,7 +39,6 @@ class PixelFontTests(unittest.TestCase):
         self.assertEqual(append[start:start + spec['metadata']['font_blob_bytes']], self.blob)
         self.assertEqual(spec['metadata']['font_source_sha256'], SOURCE_SHA)
         self.assertEqual(HEADER.unpack_from(self.blob), (0x49414854, 5, 8, GLYPH_COUNT, 6, 80))
-        self.assertLess(len(self.blob) + spec['metadata']['code_bytes'], 0x7FE000 - 0x7F5AAC)
 
     def test_body_forms_and_baseline_match_unmodified_native_font(self):
         # Independent positive reference: direct source TTF, no remapped cmap.

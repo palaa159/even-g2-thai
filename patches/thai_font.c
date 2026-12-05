@@ -2,6 +2,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#if (defined(THAI_A1_DIRECT_METRICS) || defined(THAI_A1_FAST_DECODE)) && !defined(THAI_NATIVE_A1_PROBE)
+#error "The A1 experiments require native A1 bitmap tables"
+#endif
+
 #define THAI_START 0x0E00u
 #define THAI_COUNT 0x80u
 #define ALT_START 0xF700u
@@ -25,13 +29,6 @@
 #endif
 #define STOCK_CHAIN_BUILD_THUMB 0x00476ED5u
 #define LV_MALLOC_THUMB 0x00481E77u
-/* The stock letter helper loads its UTF-8 decoder through the double pointer
-   at 0x004A0C64 (slot address, then function pointer) so it always matches
-   the firmware's active text encoder. Calling any hardcoded entry instead
-   breaks that contract: the old 2.2.9.22 helper at 0x00491E24 dereferences its offset
-   argument unconditionally and faults when the lookahead pass passes NULL,
-   which is exactly how the stock helper invokes its decoder. */
-#define STOCK_DECODE_SLOT_INDIRECT 0x004A0C64u
 #define WRITABLE_RAM_BASE 0x20000000u
 #define WRITABLE_RAM_END 0x20080000u
 #define GLYPH_DSC_SIZE 32u
@@ -54,7 +51,6 @@ typedef struct {
 _Static_assert(sizeof(thai_glyph_t) == 8, "unpacked internal glyph metrics");
 
 typedef void *(*stock_chain_build_fn)(void *configs, uint32_t count);
-typedef uint32_t (*stock_decode_fn)(const char *text, uint32_t *offset);
 typedef void (*flush_cache_fn)(const void *draw_buf, const void *area);
 typedef void *(*lv_malloc_fn)(uint32_t size);
 typedef uint32_t alias_u32_t __attribute__((__may_alias__));
@@ -144,6 +140,20 @@ static const uint32_t *font_for_line_height(uint32_t height) {
     if(height < 67u) return thai_font_40;
     return thai_font_48;
 }
+
+#ifdef THAI_A1_DIRECT_METRICS
+/* This 16-byte record is also consumed by the authenticated stock callback. */
+typedef struct {
+    uint32_t bitmap_offset;
+    uint16_t advance_16;
+    uint16_t stride;
+    uint16_t width;
+    uint16_t height;
+    int16_t left;
+    int16_t bottom;
+} thai_native_metric_t;
+_Static_assert(sizeof(thai_native_metric_t) == 16, "native A1 glyph record");
+#endif
 
 __attribute__((noinline))
 static int glyph_record(const uint32_t *font, uint32_t codepoint, thai_glyph_t *glyph) {
@@ -308,7 +318,31 @@ bool thai_get_glyph_dsc(const uint32_t *font, void *glyph_dsc,
                         uint32_t codepoint, uint32_t next_codepoint) {
     (void)next_codepoint;
     thai_glyph_t metrics;
+#ifdef THAI_A1_DIRECT_METRICS
+    int index = glyph_index_for(codepoint);
+    if(index < 0 || font[8] >= SIZE_COUNT) return false;
+    uint32_t glyph_id = (uint32_t)index + 1u;
+#define THAI_DESCRIPTOR_GLYPH_ID glyph_id
+    const uint32_t *descriptor = (const uint32_t *)(uintptr_t)font[6];
+    const thai_native_metric_t *table = (const thai_native_metric_t *)(uintptr_t)descriptor[1];
+    const thai_native_metric_t *record = &table[glyph_id];
+    metrics.advance = record->advance_16 >> 4;
+    metrics.box_w = record->width;
+    metrics.box_h = record->height;
+    metrics.ofs_x = record->left;
+    metrics.ofs_y = record->bottom;
+    if(codepoint >= TAG_START && codepoint < TAG_END) {
+        static const int8_t xs[] = {0, -38, -17, -25}, ys[] = {0, -20, 10, 0};
+        const uint8_t *data = (const uint8_t *)(uintptr_t)thai_font_data_address;
+        uint32_t group = (codepoint - TAG_START) >> 8;
+        uint32_t size = read_u16(data + 16 + font[8] * 8u);
+        metrics.ofs_x += rounded_units(xs[group >> 2], size);
+        metrics.ofs_y += rounded_units(ys[group & 3u], size);
+    }
+#else
     if(!glyph_record(font, codepoint, &metrics)) return false;
+#define THAI_DESCRIPTOR_GLYPH_ID THAI_GLYPH_ID(codepoint)
+#endif
     const thai_glyph_t *glyph = &metrics;
 
     uint8_t *out = (uint8_t *)glyph_dsc;
@@ -323,7 +357,7 @@ bool thai_get_glyph_dsc(const uint32_t *font, void *glyph_dsc,
                    (THAI_GLYPH_FORMAT << 16);
         words[4] = 0;
         words[5] = 0;
-        words[6] = THAI_GLYPH_ID(codepoint);
+        words[6] = THAI_DESCRIPTOR_GLYPH_ID;
         words[7] = 0;
         return true;
     }
@@ -335,7 +369,8 @@ bool thai_get_glyph_dsc(const uint32_t *font, void *glyph_dsc,
     write_u16(out + 10, (uint16_t)(int16_t)glyph->ofs_x);
     write_u16(out + 12, (uint16_t)(int16_t)glyph->ofs_y);
     out[GLYPH_DSC_FORMAT_OFFSET] = THAI_GLYPH_FORMAT;
-    write_u32(out + GLYPH_DSC_GID_OFFSET, THAI_GLYPH_ID(codepoint));
+    write_u32(out + GLYPH_DSC_GID_OFFSET, THAI_DESCRIPTOR_GLYPH_ID);
+#undef THAI_DESCRIPTOR_GLYPH_ID
     return true;
 }
 
@@ -377,26 +412,7 @@ const void *thai_get_glyph_bitmap(void *glyph_dsc, void *draw_buf) {
     return draw_buf;
 }
 
-static stock_decode_fn stock_decoder(void) {
-    uint32_t storage = read_u32((const uint8_t *)(uintptr_t)STOCK_DECODE_SLOT_INDIRECT);
-    if(!storage) return 0;
-    return (stock_decode_fn)(uintptr_t)read_u32((const uint8_t *)(uintptr_t)storage);
-}
-
-__attribute__((used, noinline))
-void thai_text_encoded_letter_next_2(const char *text, uint32_t *letter,
-                                     uint32_t *letter_next, uint32_t *offset) {
-    stock_decode_fn decode = stock_decoder();
-    uint32_t local_offset = 0;
-    uint32_t *active_offset = offset ? offset : &local_offset;
-    uint32_t current = 0;
-    uint32_t next = 0;
-    if(decode) current = decode(text, active_offset);
-    if(decode && current) next = decode(text + *active_offset, 0);
-    current = shape_thai(text, current, next, *active_offset);
-    *letter = current;
-    *letter_next = next;
-}
+#include "thai_text.h"
 
 static int is_thai_font(const uint32_t *font) {
     if(font == thai_font_16 || font == thai_font_20 ||
