@@ -124,6 +124,10 @@ static int writable_ram_range(const void *pointer, uint32_t size) {
            address <= WRITABLE_RAM_END - size;
 }
 
+/* Native A1 builds hand bitmaps to the stock immutable callback, which reads
+   the atlas directly. The injected A8 decoder and its slot cache never run
+   there, so they are compiled only for the legacy A8 path. */
+#ifndef THAI_NATIVE_A1_PROBE
 __attribute__((noinline))
 static void copy_bytes(uint8_t *destination, const uint8_t *source, uint32_t count) {
     if((((uintptr_t)destination | (uintptr_t)source) & 3u) == 0u) {
@@ -137,6 +141,7 @@ static void copy_bytes(uint8_t *destination, const uint8_t *source, uint32_t cou
     }
     while(count--) *destination++ = *source++;
 }
+#endif
 
 static const uint32_t *font_for_line_height(uint32_t height) {
     if(height < 28u) return thai_font_16;
@@ -163,6 +168,7 @@ typedef struct {
 _Static_assert(sizeof(thai_native_metric_t) == 16, "native A1 glyph record");
 #endif
 
+#ifndef THAI_A1_DIRECT_METRICS
 __attribute__((noinline))
 static int glyph_record(const uint32_t *font, uint32_t codepoint, thai_glyph_t *glyph) {
     const uint8_t *data = (const uint8_t *)(uintptr_t)thai_font_data_address;
@@ -189,7 +195,9 @@ static int glyph_record(const uint32_t *font, uint32_t codepoint, thai_glyph_t *
     }
     return glyph->box_w && glyph->box_h;
 }
+#endif
 
+#ifndef THAI_NATIVE_A1_PROBE
 static uint16_t cache_slot_bytes_for_font(const uint32_t *font) {
     const uint8_t *data = (const uint8_t *)(uintptr_t)thai_font_data_address;
     uint32_t size_index = font[8];
@@ -206,6 +214,7 @@ static uint16_t cache_slot_bytes_for_font(const uint32_t *font) {
     if(!largest || largest > THAI_CACHE_BUDGET || largest > 0xFFFFu) return 0;
     return (uint16_t)largest;
 }
+#endif
 
 static thai_runtime_font_t *runtime_font_from(const uint32_t *font) {
     if(!writable_ram_range(font, sizeof(thai_runtime_font_t))) return 0;
@@ -218,6 +227,7 @@ static thai_runtime_font_t *runtime_font_from(const uint32_t *font) {
     return runtime;
 }
 
+#ifndef THAI_NATIVE_A1_PROBE
 static const uint32_t *runtime_font_create(const uint32_t *base_font) {
     uint16_t slot_bytes = cache_slot_bytes_for_font(base_font);
     if(!slot_bytes) return base_font;
@@ -320,6 +330,7 @@ static void cache_store(thai_runtime_font_t *runtime, const thai_glyph_t *glyph,
     runtime->slots[selected].stamp = cache_tick(runtime);
     runtime->busy = 0u;
 }
+#endif
 
 __attribute__((used, noinline))
 bool thai_get_glyph_dsc(const uint32_t *font, void *glyph_dsc,
@@ -382,6 +393,7 @@ bool thai_get_glyph_dsc(const uint32_t *font, void *glyph_dsc,
     return true;
 }
 
+#ifndef THAI_NATIVE_A1_PROBE
 #include "thai_bitmap.h"
 
 __attribute__((used, noinline))
@@ -419,6 +431,7 @@ const void *thai_get_glyph_bitmap(void *glyph_dsc, void *draw_buf) {
     }
     return draw_buf;
 }
+#endif
 
 #include "thai_text.h"
 
@@ -454,7 +467,13 @@ void *thai_chain_append(void *chain_ptr) {
                pointer; XIP or flash tails are left untouched. */
             if(!writable_ram_node(last)) return chain_ptr;
             const uint32_t *base_font = font_for_line_height(root[3]);
+#ifdef THAI_NATIVE_A1_PROBE
+            /* Nothing would read a slot cache, so attach the const font and
+               leave the heap alone on every chain build. */
+            last[7] = (uint32_t)(uintptr_t)base_font;
+#else
             last[7] = (uint32_t)(uintptr_t)runtime_font_create(base_font);
+#endif
             return chain_ptr;
         }
         if(is_thai_font((const uint32_t *)(uintptr_t)next)) return chain_ptr;

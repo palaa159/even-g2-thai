@@ -181,5 +181,5 @@ the version-authenticated OTA boundary `0x007FE000`. Stock 2.5.0.14
 ends at `0x007D9B54`. Its code loads the OTA flag at `0x007FE000` and programs
 the MRAM settings page at `0x007FF000`; the
 [current disassembly](rebases/2.5.0.14-integrity.asm) records those references.
-The current native A1 Maitree build ends at `0x007ED81C`, leaving 67,556 bytes before
+The current native A1 Maitree build ends at `0x007EC9C8`, leaving 71,224 bytes before
 the OTA flag. This limit is specific to the authenticated version.
