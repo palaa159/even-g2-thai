@@ -1,15 +1,20 @@
-.PHONY: build patch test check benchmark-blackwall webflasher webflasher-serve
+.PHONY: python-version build patch test check benchmark-blackwall webflasher webflasher-serve
 
 WEBFLASHER_DIR := third_party/evenRealities-webflasher
 WEBFLASHER_UPGRADES := $(wildcard patches/webflasher_case_usb_upgrade_*_to_2.5.0.14.patch)
 
+# Regeneration and tests pin fontTools 4.66.1, which needs Python 3.10+.
+python-version:
+	@python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' || \
+	  { echo "Python 3.10+ is required for patch regeneration and tests (found $$(python3 --version))" >&2; exit 1; }
+
 build:
 	./build_thai.sh
 
-patch:
+patch: python-version
 	./build_thai.sh --update-patches
 
-test: build
+test: python-version build
 	python3 -m unittest discover -s tests -v
 
 check: build test
