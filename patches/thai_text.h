@@ -1,12 +1,11 @@
 /* Stock text dispatch and the optional A1 UTF-8 path. */
 /* The stock letter helper loads its UTF-8 decoder through the double pointer
-   at 0x004A0C64 (slot address, then function pointer) so it always matches
-   the firmware's active text encoder. Calling any hardcoded entry instead
-   breaks that contract: the old 2.2.9.22 helper at 0x00491E24 dereferences its offset
-   argument unconditionally and faults when the lookahead pass passes NULL,
-   which is exactly how the stock helper invokes its decoder. */
-#define STOCK_DECODE_SLOT_INDIRECT 0x004A0C64u
-#define STOCK_UTF8_DECODE_THUMB 0x004A0A17u
+   STOCK_DECODE_SLOT_INDIRECT (slot address, then function pointer) so it
+   always matches the firmware's active text encoder. Calling any hardcoded
+   entry instead breaks that contract: the old 2.2.9.22 helper at 0x00491E24
+   dereferences its offset argument unconditionally and faults when the
+   lookahead pass passes NULL, which is exactly how the stock helper invokes
+   its decoder. STOCK_UTF8_DECODE_THUMB only gates the fast path below. */
 
 typedef uint32_t (*stock_decode_fn)(const char *text, uint32_t *offset);
 

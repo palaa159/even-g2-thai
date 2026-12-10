@@ -25,9 +25,12 @@ class BuildSetupTests(unittest.TestCase):
         self.git(self.checkout, "init", "-q")
         shutil.copyfile(ROOT / "build_thai.sh", self.checkout / "build_thai.sh")
         shutil.copyfile(ROOT / ".gitmodules", self.checkout / ".gitmodules")
+        (self.checkout / "tools").mkdir()
+        shutil.copyfile(ROOT / "tools/firmware_target.py", self.checkout / "tools/firmware_target.py")
+        shutil.copytree(ROOT / "patches/targets", self.checkout / "patches/targets")
         self.git(self.checkout, "config", "-f", ".gitmodules",
                  "submodule.third_party/g2flash.url", str(ROOT / "third_party/g2flash"))
-        self.git(self.checkout, "add", "build_thai.sh", ".gitmodules")
+        self.git(self.checkout, "add", "build_thai.sh", ".gitmodules", "tools", "patches")
         self.git(self.checkout, "update-index", "--add", "--cacheinfo",
                  f"160000,{PIN},third_party/g2flash")
         self.commit(self.checkout)

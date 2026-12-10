@@ -27,8 +27,15 @@
 #define THAI_GLYPH_FORMAT 0x08u
 #define THAI_GLYPH_ID(codepoint) (codepoint)
 #endif
-#define STOCK_CHAIN_BUILD_THUMB 0x00476ED5u
-#define LV_MALLOC_THUMB 0x00481E77u
+/* Stock entry points come from patches/targets/g2-<version>.json as -D flags
+   (tools/firmware_target.py). Refuse to build without them. */
+#if !defined(STOCK_CHAIN_BUILD_THUMB) || !defined(LV_MALLOC_THUMB) || \
+    !defined(STOCK_DECODE_SLOT_INDIRECT) || !defined(STOCK_UTF8_DECODE_THUMB) || \
+    !defined(STOCK_GLYPH_DSC_RESUME_LO16) || !defined(STOCK_GLYPH_DSC_RESUME_HI16)
+#error "Compile with the firmware target defines from tools/firmware_target.py"
+#endif
+#define THAI_STR_(x) #x
+#define THAI_STR(x) THAI_STR_(x)
 #define WRITABLE_RAM_BASE 0x20000000u
 #define WRITABLE_RAM_END 0x20080000u
 #define GLYPH_DSC_SIZE 32u

@@ -22,7 +22,7 @@ from font_blob import (
     VALID_CODEPOINTS,
     _thin_mask,
 )
-from generate_patch import LV_MALLOC_SITE, encode_bl, encode_bw
+from generate_patch import LV_MALLOC_SITE, TARGET, encode_bl, encode_bw
 from render_preview import shape_for_preview
 from maitree_shaping import ALT_COUNT, untag
 from verify_firmware import verify
@@ -231,10 +231,12 @@ class ThaiPatchTests(unittest.TestCase):
         self.assertIn("#define GLYPH_DSC_SIZE 32u", source)
         self.assertIn("#define GLYPH_DSC_FORMAT_OFFSET 14u", source)
         self.assertIn("#define GLYPH_DSC_GID_OFFSET 24u", source)
-        self.assertIn("#define STOCK_CHAIN_BUILD_THUMB 0x00476ED5u", source)
+        defines = TARGET.compiler_defines()
+        self.assertIn("-DSTOCK_CHAIN_BUILD_THUMB=0x00476ED5u", defines)
         self.assertIn('#include "thai_text.h"', source)
-        self.assertIn("#define STOCK_DECODE_SLOT_INDIRECT 0x004A0C64u", text_source)
-        self.assertIn("#define LV_MALLOC_THUMB 0x00481E77u", source)
+        self.assertIn("-DSTOCK_DECODE_SLOT_INDIRECT=0x004A0C64u", defines)
+        self.assertIn("-DLV_MALLOC_THUMB=0x00481E77u", defines)
+        self.assertIn("STOCK_DECODE_SLOT_INDIRECT", text_source)
         self.assertNotIn("STOCK_UTF8_NEXT_THUMB", text_source)
         self.assertIn("uint32_t *active_offset = offset ? offset : &local_offset;", text_source)
         self.assertIn("next = decode(text + *active_offset, 0);", text_source)

@@ -380,16 +380,25 @@ moved by `+0x3890`, `+0x6450`, and `+0xC488`.
 
 ## Phase 6: update the patch source and pins
 
-At minimum, update:
+Every stock address lives in one table. At minimum:
 
-- `build_thai.sh`: cache/output filenames, CDN URL, stock SHA-256, labels;
-- `tools/generate_patch.py`: stock SHA-256, file delta, hook addresses,
-  preimages, base filename, target metadata;
-- `patches/thai_font.c`: target-version comment and stock delegate addresses;
-- `tests/test_patch.py`: cached stock path, base hash, expected hook/delegate
-  addresses;
-- `README.md`, `research.md`, `flashing.md`, and this playbook;
-- regenerated `patches/thai_patches.json`.
+- copy `patches/targets/g2-<old>.json` to `patches/targets/g2-<new>.json` and
+  fill in the stock URL and SHA-256, file delta, OTA ceiling, the hook sites
+  with their exact preimage bytes, and the stock delegates (chain builder,
+  `lv_malloc`, UTF-8 decoder and its dispatch slot, native bitmap callback);
+- write the new version into `patches/targets/CURRENT`;
+- run `python3 -m unittest tests.test_firmware_target`. It checks every anchor
+  against the cached stock image and that each chain-call `BL` still targets the
+  listed chain builder;
+- update the remaining version-specific test expectations in
+  `tests/test_patch.py`, plus `README.md`, `research.md`, `flashing.md`, and
+  this playbook;
+- regenerate `patches/thai_patches.json`.
+
+`build_thai.sh`, the Makefile, `tools/generate_patch.py`,
+`tools/native_a1_atlas.py` and the injected C (through `-D` flags from
+`tools/firmware_target.py defines`) all read the table. The C refuses to
+compile without those flags.
 
 Keep strict preimages. If a hook's four stock bytes differ, generation must
 fail instead of patching a nearby or guessed location.
