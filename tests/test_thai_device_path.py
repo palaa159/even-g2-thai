@@ -470,9 +470,16 @@ class ThaiDevicePathTests(unittest.TestCase):
         self.stub_return(STOCK_CHAIN_BUILD, chain)
         self.stub_return(LV_MALLOC, runtime)
         self.assertEqual(self.call(self.chain_wrapper_address, [0, 0]), chain)
-        self.assertEqual(self.read_word(tail + 28), runtime)
-        self.assertEqual(self.read_word(runtime + 36), THAI_RUNTIME_MAGIC)
-        rendered = self.render_glyph(layout, runtime, 0x0E01)
+        if self.native_layout:
+            # The stock A1 callback never reads the A8 slot cache, so the
+            # native build attaches the const font and allocates nothing.
+            self.assertEqual(self.read_word(tail + 28), layout["address"])
+            self.assertEqual(self.read_word(runtime + 36), 0)
+            rendered = self.render_glyph(layout, layout["address"], 0x0E01)
+        else:
+            self.assertEqual(self.read_word(tail + 28), runtime)
+            self.assertEqual(self.read_word(runtime + 36), THAI_RUNTIME_MAGIC)
+            rendered = self.render_glyph(layout, runtime, 0x0E01)
         self.assertTrue(any(rendered))
 
     def test_runtime_cache_evicts_least_recently_used_glyph(self) -> None:

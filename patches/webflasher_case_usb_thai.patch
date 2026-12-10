@@ -150,9 +150,9 @@ index 0000000..2903459
 +
 +export const LOCAL_G2_TEMPLE_FLASH_TARGETS = Object.freeze([
 +  Object.freeze({
-+    imageSha256: "91663df25e8f2f16ad5307a21c3084c3fc8a069b423f2cbfb490467feb016b05",
-+    mainSha256: "ecf6975a93aeed267b4f510e9a7910dd3be9b1a62d9415654aa020a72461f16c",
-+    mainBytes: 3889212,
++    imageSha256: "6e3acc3112c01d7075eccfb736c8128835221faf4c8004e3b3ab59df6b9a594c",
++    mainSha256: "0548490c254a8dbcb453fee53b47433792b1d59633ead3b432aa043372871758",
++    mainBytes: 3885544,
 +    version: "2.5.0.14",
 +    reportedVersion: "2.5.0.14",
 +    label: "Thai G2 2.5.0.14 · Maitree ExtraLight · local Case USB only",
