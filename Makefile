@@ -1,7 +1,8 @@
 .PHONY: python-version build patch test check benchmark-blackwall webflasher webflasher-serve
 
 WEBFLASHER_DIR := third_party/evenRealities-webflasher
-WEBFLASHER_UPGRADES := $(wildcard patches/webflasher_case_usb_upgrade_*_to_2.5.0.14.patch)
+TARGET_VERSION := $(shell cat patches/targets/CURRENT)
+WEBFLASHER_UPGRADES := $(wildcard patches/webflasher_case_usb_upgrade_*_to_$(TARGET_VERSION).patch)
 
 # Regeneration and tests pin fontTools 4.66.1, which needs Python 3.10+.
 python-version:

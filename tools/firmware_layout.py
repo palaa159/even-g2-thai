@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import struct
 
+import firmware_target
+
 MAINAPP_SUFFIX = "ota/s200_firmware_ota.bin"
 APP_LOAD_ADDR = 0x00438000
 APP_PREAMBLE = 0x20
-# Version-specific: stock ends at 0x7D9B54, the OTA word is 0x7FE000,
-# and the MRAM settings page is 0x7FF000. See the rebase disassembly.
-APP_MAX_END = 0x007FE000
+# Version-specific (patches/targets): the OTA flag word below which the patched
+# main app must end. See the current rebase's integrity disassembly.
+APP_MAX_END = firmware_target.load().app_max_end
 
 
 def crc32c_msb(data: bytes) -> int:

@@ -21,12 +21,14 @@ from maitree_shaping import GLYPH_COUNT
 from firmware_layout import (  # noqa: F401 - re-exported for existing callers
     APP_LOAD_ADDR, APP_MAX_END, APP_PREAMBLE, MAINAPP_SUFFIX, crc32c_msb, mainapp,
 )
+import firmware_target
 
-STOCK_SHA256 = "f6a55cd1826634830cf054897c9e8dbfa56705054db7e71bafaef1af608b652e"
+TARGET = firmware_target.load()
+STOCK_SHA256 = TARGET.stock_sha256
 FONT_SOURCE = Path(__file__).resolve().parents[1] / "fonts/maitree/Maitree-ExtraLight.ttf"
 FONT_SHA256 = hashlib.sha256(FONT_SOURCE.read_bytes()).hexdigest()
 FONT_SOURCE_COMMIT = "google/fonts:bd8f81ddb5c74d5c8897b36ad88b440266245103"
-G2_FILE_DELTA = 0x378D13
+G2_FILE_DELTA = TARGET.file_delta
 FONT_DSC_MAGIC = 0xA11D0001
 FONT_BITMAP_MAGIC = 0xA11D0002
 FONT_DATA_MAGIC = 0xA11D0003
@@ -34,19 +36,10 @@ NATIVE_A1_FLAG = "-DTHAI_NATIVE_A1_PROBE=1"
 A1_DIRECT_METRICS_FLAG = "-DTHAI_A1_DIRECT_METRICS=1"
 A1_FAST_DECODE_FLAG = "-DTHAI_A1_FAST_DECODE=1"
 DEFAULT_A1_FLAGS = (NATIVE_A1_FLAG, A1_DIRECT_METRICS_FLAG, A1_FAST_DECODE_FLAG)
-HOOK_SITES = {
-    0x004777E8: bytes.fromhex("ff f7 74 fb"),
-    0x00477846: bytes.fromhex("ff f7 45 fb"),
-}
-TEXT_HELPER_SITE = (0x004A08F4, bytes.fromhex("2d e9 f0 41"))
-GLYPH_LOOKUP_SITE = (
-    0x0050D4A4,
-    bytes.fromhex("2d e9 fe 4f 07 00 91 46 98 46 00 2f 10 d1 62 48"),
-)
-LV_MALLOC_SITE = (
-    0x00481E76,
-    bytes.fromhex("70 b5 04 00 00 25 82 4e 4f f4 7a 71 30 68 c1 f7 40 f8"),
-)
+HOOK_SITES = {anchor.address: anchor.expect for anchor in TARGET.chain_calls}
+TEXT_HELPER_SITE = (TARGET.text_helper.address, TARGET.text_helper.expect)
+GLYPH_LOOKUP_SITE = (TARGET.glyph_lookup.address, TARGET.glyph_lookup.expect)
+LV_MALLOC_SITE = (TARGET.lv_malloc.address, TARGET.lv_malloc.expect)
 
 
 def align_up(value: int, alignment: int = 4) -> int:
@@ -93,7 +86,8 @@ def encode_bw(pc: int, target: int) -> bytes:
 
 def compile_hook(helper: Path, source: Path, *compiler_flags: str) -> dict[str, object]:
     process = subprocess.run(
-        [sys.executable, str(helper), str(source), "--json", *compiler_flags],
+        [sys.executable, str(helper), str(source), "--json",
+         *TARGET.compiler_defines(), *compiler_flags],
         check=False,
         capture_output=True,
         text=True,
@@ -294,11 +288,11 @@ def build_spec(
 
     return {
         "schema_version": 1,
-        "base": "g2_2.5.0.14.bin",
+        "base": TARGET.stock_file,
         "base_sha256": STOCK_SHA256,
         "output_sha256": hashlib.sha256(data).hexdigest(),
         "metadata": {
-            "target": "Even Realities G2 2.5.0.14",
+            "target": f"Even Realities G2 {TARGET.version}",
             "glyph_lookup_hook_site": f"0x{lookup_site:08X}",
             "glyph_lookup_wrapper_address": f"0x{lookup_address:08X}",
             "component_count": struct.unpack_from("<I", stock, 8)[0],

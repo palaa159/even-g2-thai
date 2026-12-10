@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "version": "2.5.0.14",
+  "stock": {
+    "url": "https://cdn-az.evenrealities.com/firmware/c012331bc3a6f6842c0a999cf7df27c5.bin",
+    "sha256": "f6a55cd1826634830cf054897c9e8dbfa56705054db7e71bafaef1af608b652e"
+  },
+  "file_delta": "0x00378D13",
+  "app_max_end": "0x007FE000",
+  "hooks": {
+    "chain_calls": [
+      {"address": "0x004777E8", "expect": "fff774fb"},
+      {"address": "0x00477846", "expect": "fff745fb"}
+    ],
+    "text_helper": {"address": "0x004A08F4", "expect": "2de9f041"},
+    "glyph_lookup": {"address": "0x0050D4A4", "expect": "2de9fe4f070091469846002f10d16248"}
+  },
+  "stock_functions": {
+    "chain_build": "0x00476ED4",
+    "lv_malloc": {"address": "0x00481E76", "expect": "70b504000025824e4ff47a713068c1f740f8"},
+    "utf8_decode": "0x004A0A16",
+    "decode_slot_indirect": "0x004A0C64",
+    "native_bitmap": {"address": "0x004DC5B0", "expect": "2de9fc470d000168d5f81090d1f818a08169002901d10020"}
+  }
+}

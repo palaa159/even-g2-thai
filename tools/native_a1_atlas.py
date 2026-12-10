@@ -6,9 +6,11 @@ import struct
 from font_blob import HEADER
 from native_font_record import RECORD_SIZE, unpack_record
 from pixel_codec import decode_native_bitmap
+import firmware_target
 
-NATIVE_BITMAP_THUMB = 0x004DC5B1
-NATIVE_BITMAP_ANCHOR = bytes.fromhex("2de9fc470d000168d5f81090d1f818a08169002901d10020")
+_TARGET = firmware_target.load()
+NATIVE_BITMAP_THUMB = _TARGET.native_bitmap.address | 1
+NATIVE_BITMAP_ANCHOR = _TARGET.native_bitmap.expect
 DESCRIPTOR_MAGIC = 0xA11D0100
 NATIVE_GLYPH = struct.Struct("<IHHHHhh")
 NATIVE_FONT_DESCRIPTOR = struct.Struct("<4I2H")

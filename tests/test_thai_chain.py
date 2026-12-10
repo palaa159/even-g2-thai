@@ -22,11 +22,15 @@ G2FLASH = Path(os.environ.get("G2FLASH_ROOT", ROOT / "third_party" / "g2flash"))
 SOURCE = ROOT / "patches" / "thai_font.c"
 PATCH_SPEC = ROOT / "patches" / "thai_patches.json"
 
+sys.path.insert(0, str(ROOT / "tools"))
+import firmware_target  # noqa: E402
+
+TARGET = firmware_target.load()
 CODE_BASE = 0x007D0000
 FLASH_BASE = 0x00400000
 FLASH_SIZE = 0x00400000
-STOCK_CHAIN_BUILD_THUMB = 0x00476ED5
-LV_MALLOC_THUMB = 0x00481E77
+STOCK_CHAIN_BUILD_THUMB = TARGET.chain_build_thumb
+LV_MALLOC_THUMB = TARGET.lv_malloc.address | 1
 RAM_BASE = 0x20000000
 RAM_SIZE = 0x00100000
 WRITABLE_RAM_BASE = 0x20000000
@@ -59,7 +63,7 @@ class ThaiChainEmulationTests(unittest.TestCase):
         import build as g2build
 
         cls.g2build = g2build
-        blob, funcs, _rodata_len = g2build.compile_text(str(SOURCE))
+        blob, funcs, _rodata_len = g2build.compile_text(str(SOURCE), TARGET.compiler_defines())
         spec = json.loads(PATCH_SPEC.read_text())
         metadata = spec["metadata"]
         append = next(
