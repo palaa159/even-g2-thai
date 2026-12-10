@@ -151,6 +151,12 @@ Unknown custom files still fail closed; each build needs its own exact pins.
   compare 1,936 reference clusters on all eight grids and execute the final
   decoder and bitmap callbacks under emulation.
 - Advances follow Maitree instead of the earlier font; Thai text wrapping can change.
+- Thai lines wrap at cluster-safe points. Stock LVGL breaks only at spaces and
+  between CJK letters, so it cut long Thai runs at any character. The patch
+  never strands a leading vowel, ั or ็ at a line end, or a mark, following
+  vowel, ฯ or ๆ at a line start. There is no dictionary, so a final consonant
+  can still wrap (`บ้า|น`). `tests/test_thai_wrap.py` runs the firmware's own
+  `lv_text_get_next_line` under emulation.
 - Offline firmware construction and checksum verification are automated.
   Real-glass rendering and recovery remain hardware validation gates.
 

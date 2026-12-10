@@ -1,0 +1,15 @@
+diff --git a/src/lib/localTempleFlashTargets.js b/src/lib/localTempleFlashTargets.js
+index 2903459..0000000 100644
+--- a/src/lib/localTempleFlashTargets.js
++++ b/src/lib/localTempleFlashTargets.js
+@@ -5,7 +5,7 @@
+ export const LOCAL_G2_TEMPLE_FLASH_TARGETS = Object.freeze([
+   Object.freeze({
+-    imageSha256: "682be41e778fedc71543738829f6ab74f8650ac10754c28642a3bed1461accc5",
+-    mainSha256: "040ebcce7fb6d113736250fdcc23f1e9e3816a93557f398352384e4f53fb4a40",
+-    mainBytes: 3889024,
++    imageSha256: "91663df25e8f2f16ad5307a21c3084c3fc8a069b423f2cbfb490467feb016b05",
++    mainSha256: "ecf6975a93aeed267b4f510e9a7910dd3be9b1a62d9415654aa020a72461f16c",
++    mainBytes: 3889212,
+     version: "2.5.0.14",
+     reportedVersion: "2.5.0.14",

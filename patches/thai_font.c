@@ -31,7 +31,8 @@
    (tools/firmware_target.py). Refuse to build without them. */
 #if !defined(STOCK_CHAIN_BUILD_THUMB) || !defined(LV_MALLOC_THUMB) || \
     !defined(STOCK_DECODE_SLOT_INDIRECT) || !defined(STOCK_UTF8_DECODE_THUMB) || \
-    !defined(STOCK_GLYPH_DSC_RESUME_LO16) || !defined(STOCK_GLYPH_DSC_RESUME_HI16)
+    !defined(STOCK_GLYPH_DSC_RESUME_LO16) || !defined(STOCK_GLYPH_DSC_RESUME_HI16) || \
+    !defined(STOCK_IS_A_WORD_THUMB)
 #error "Compile with the firmware target defines from tools/firmware_target.py"
 #endif
 #define THAI_STR_(x) #x
@@ -430,6 +431,7 @@ static int is_thai_font(const uint32_t *font) {
 }
 
 #include "thai_lookup.h"
+#include "thai_break.h"
 
 static int writable_ram_node(const uint32_t *node) {
     return writable_ram_range(node, 32u);

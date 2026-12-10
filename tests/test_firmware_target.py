@@ -42,7 +42,8 @@ class FirmwareTargetTableTests(unittest.TestCase):
         self.assertEqual(
             set(defines),
             {"STOCK_CHAIN_BUILD_THUMB", "LV_MALLOC_THUMB", "STOCK_DECODE_SLOT_INDIRECT",
-             "STOCK_UTF8_DECODE_THUMB", "STOCK_GLYPH_DSC_RESUME_LO16",
+             "STOCK_UTF8_DECODE_THUMB", "STOCK_IS_A_WORD_THUMB",
+             "STOCK_GLYPH_DSC_RESUME_LO16",
              "STOCK_GLYPH_DSC_RESUME_HI16"},
         )
         resume = self.target.glyph_lookup.address + 4 | 1
@@ -65,8 +66,8 @@ class FirmwareTargetTableTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(image).hexdigest(), self.target.stock_sha256)
         delta = self.target.file_delta
         anchors = [*self.target.chain_calls, self.target.text_helper,
-                   self.target.glyph_lookup, self.target.lv_malloc,
-                   self.target.native_bitmap]
+                   self.target.glyph_lookup, self.target.word_break,
+                   self.target.lv_malloc, self.target.native_bitmap]
         for anchor in anchors:
             with self.subTest(address=hex(anchor.address)):
                 offset = anchor.address - delta
@@ -75,6 +76,9 @@ class FirmwareTargetTableTests(unittest.TestCase):
             with self.subTest(chain_call=hex(call.address)):
                 self.assertEqual(_bl_target(call.address, call.expect),
                                  self.target.chain_build_thumb & ~1)
+        word_break = self.target.word_break
+        self.assertEqual(_bl_target(word_break.address, word_break.expect),
+                         self.target.is_a_word)
 
 
 if __name__ == "__main__":
