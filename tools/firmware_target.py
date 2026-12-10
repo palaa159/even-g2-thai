@@ -34,11 +34,13 @@ class FirmwareTarget:
     chain_calls: tuple[Anchor, ...]
     text_helper: Anchor
     glyph_lookup: Anchor
+    word_break: Anchor
     lv_malloc: Anchor
     native_bitmap: Anchor
     chain_build: int
     utf8_decode: int
     decode_slot_indirect: int
+    is_a_word: int
 
     @property
     def stock_file(self) -> str:
@@ -60,6 +62,7 @@ class FirmwareTarget:
             f"-DLV_MALLOC_THUMB=0x{self.lv_malloc.address | 1:08X}u",
             f"-DSTOCK_DECODE_SLOT_INDIRECT=0x{self.decode_slot_indirect:08X}u",
             f"-DSTOCK_UTF8_DECODE_THUMB=0x{self.utf8_decode | 1:08X}u",
+            f"-DSTOCK_IS_A_WORD_THUMB=0x{self.is_a_word | 1:08X}u",
             f"-DSTOCK_GLYPH_DSC_RESUME_LO16=0x{resume & 0xFFFF:04x}",
             f"-DSTOCK_GLYPH_DSC_RESUME_HI16=0x{resume >> 16:04x}",
         ]
@@ -96,11 +99,13 @@ def load(version: str | None = None) -> FirmwareTarget:
         chain_calls=tuple(_anchor(entry) for entry in hooks["chain_calls"]),
         text_helper=_anchor(hooks["text_helper"]),
         glyph_lookup=_anchor(hooks["glyph_lookup"]),
+        word_break=_anchor(hooks["word_break"]),
         lv_malloc=_anchor(stock["lv_malloc"]),
         native_bitmap=_anchor(stock["native_bitmap"]),
         chain_build=_int(stock["chain_build"]),
         utf8_decode=_int(stock["utf8_decode"]),
         decode_slot_indirect=_int(stock["decode_slot_indirect"]),
+        is_a_word=_int(stock["is_a_word"]),
     )
 
 

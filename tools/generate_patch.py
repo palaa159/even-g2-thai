@@ -180,6 +180,7 @@ def build_spec(
     text_helper_address = code_base + function_offset(
         build, "thai_text_encoded_letter_next_2"
     )
+    word_break_address = code_base + function_offset(build, "thai_word_break_entry")
     replace_words(code, FONT_DSC_MAGIC, dsc_address, 8)
     replace_words(code, FONT_BITMAP_MAGIC, bitmap_address, 8)
     replace_words(code, FONT_DATA_MAGIC, font_base, 1)
@@ -259,6 +260,13 @@ def build_spec(
     record(lookup_offset, encode_bw(lookup_site, lookup_address),
            "LVGL glyph lookup -> covered Thai shortcut")
 
+    break_site, break_expected = TARGET.word_break.address, TARGET.word_break.expect
+    break_offset = break_site - G2_FILE_DELTA
+    if bytes(data[break_offset:break_offset + len(break_expected)]) != break_expected:
+        raise ValueError(f"word-break call {break_site:#x}: stock preimage mismatch")
+    record(break_offset, encode_bl(break_site, word_break_address),
+           "LVGL next-word lv_text_is_a_word(next) -> Thai cluster breaks")
+
     payload_end = component_offset + 128 + old_size
     operations.append(
         {
@@ -302,6 +310,8 @@ def build_spec(
             "chain_wrapper_address": f"0x{chain_address:08X}",
             "text_helper_hook_site": f"0x{text_site:08X}",
             "text_helper_wrapper_address": f"0x{text_helper_address:08X}",
+            "word_break_hook_site": f"0x{break_site:08X}",
+            "word_break_wrapper_address": f"0x{word_break_address:08X}",
             "code_bytes": len(code),
             "font_blob_offset_in_append": font_offset - old_size,
             "font_blob_bytes": len(font_blob),

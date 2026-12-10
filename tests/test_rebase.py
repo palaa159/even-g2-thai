@@ -90,11 +90,12 @@ class RebaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             apply_spec(bytes(altered), self.spec)
 
-    def test_stock_main_changes_only_at_four_hooks_and_preamble(self):
+    def test_stock_main_changes_only_at_five_hooks_and_preamble(self):
         patched = apply_spec(self.stock, self.spec)
         _, offset, size = mainapp(self.stock)
         allowed = set(range(offset + 128, offset + 136))
-        for address in (0x4777E8, 0x477846, 0x4A08F4, 0x50D4A4):
+        # Two chain calls, letter helper, glyph lookup, and the line-break call.
+        for address in (0x4777E8, 0x477846, 0x4A08F4, 0x50D4A4, 0x4A0532):
             allowed.update(range(address - G2_FILE_DELTA, address - G2_FILE_DELTA + 4))
         changed = {i for i in range(offset + 128, offset + 128 + size)
                    if self.stock[i] != patched[i]}

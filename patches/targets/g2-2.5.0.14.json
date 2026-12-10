@@ -13,13 +13,15 @@
       {"address": "0x00477846", "expect": "fff745fb"}
     ],
     "text_helper": {"address": "0x004A08F4", "expect": "2de9f041"},
-    "glyph_lookup": {"address": "0x0050D4A4", "expect": "2de9fe4f070091469846002f10d16248"}
+    "glyph_lookup": {"address": "0x0050D4A4", "expect": "2de9fe4f070091469846002f10d16248"},
+    "word_break": {"address": "0x004A0532", "expect": "fff7a9fe"}
   },
   "stock_functions": {
     "chain_build": "0x00476ED4",
     "lv_malloc": {"address": "0x00481E76", "expect": "70b504000025824e4ff47a713068c1f740f8"},
     "utf8_decode": "0x004A0A16",
     "decode_slot_indirect": "0x004A0C64",
+    "is_a_word": "0x004A0288",
     "native_bitmap": {"address": "0x004DC5B0", "expect": "2de9fc470d000168d5f81090d1f818a08169002901d10020"}
   }
 }
