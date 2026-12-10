@@ -7,7 +7,7 @@ recovery panel for the Thai artifact.
 ## 1. Build and verify
 
 ```sh
-cd /Users/rayriffy/Git/g2-thai
+cd even-g2-thai  # your checkout
 PATH="$PWD/.venv/bin:$PATH" make check
 make webflasher
 ```

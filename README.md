@@ -28,7 +28,8 @@ Set `G2FLASH_ROOT=/path/to/g2flash` to use a separately managed checkout with
 the same checks. Firmware writes use the
 vendored WebFlasher Case-USB route documented in [`docs/flashing.md`](docs/flashing.md).
 
-To regenerate the font payload and committed patch after source changes:
+`make build` needs only Python 3 and its standard library. To regenerate the
+font payload and committed patch after source changes (Python 3.10+):
 
 ```sh
 python3 -m pip install -r requirements-dev.txt

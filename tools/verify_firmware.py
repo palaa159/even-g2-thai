@@ -8,7 +8,7 @@ import sys
 import zlib
 from pathlib import Path
 
-from generate_patch import APP_LOAD_ADDR, APP_MAX_END, APP_PREAMBLE, crc32c_msb
+from firmware_layout import APP_LOAD_ADDR, APP_MAX_END, APP_PREAMBLE, crc32c_msb
 
 
 def verify(image: bytes) -> list[str]:

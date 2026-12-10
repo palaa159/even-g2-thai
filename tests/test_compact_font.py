@@ -8,11 +8,16 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from compact_font import COMPACT_RECORD, compact_blob, decode_pixels, expand_blob
 from font_blob import HEADER, RECORD, THAI_COUNT, build_blob
+from PIL import features
 
 
 class CompactFontTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if not features.check_feature("raqm"):
+            raise unittest.SkipTest(
+                "legacy AMD comparison needs Pillow with Raqm (brew install libraqm)"
+            )
         cls.original, _ = build_blob(ROOT / "third_party/2005_iannnnnAMD.ttf", thin_edges=1)
         cls.compact = compact_blob(cls.original)
         cls.expanded = expand_blob(cls.compact)

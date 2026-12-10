@@ -18,17 +18,14 @@ from native_a1_atlas import (
     NATIVE_FONT_DESCRIPTOR, build_atlas,
 )
 from maitree_shaping import GLYPH_COUNT
+from firmware_layout import (  # noqa: F401 - re-exported for existing callers
+    APP_LOAD_ADDR, APP_MAX_END, APP_PREAMBLE, MAINAPP_SUFFIX, crc32c_msb, mainapp,
+)
 
 STOCK_SHA256 = "f6a55cd1826634830cf054897c9e8dbfa56705054db7e71bafaef1af608b652e"
 FONT_SOURCE = Path(__file__).resolve().parents[1] / "fonts/maitree/Maitree-ExtraLight.ttf"
 FONT_SHA256 = hashlib.sha256(FONT_SOURCE.read_bytes()).hexdigest()
 FONT_SOURCE_COMMIT = "google/fonts:bd8f81ddb5c74d5c8897b36ad88b440266245103"
-MAINAPP_SUFFIX = "ota/s200_firmware_ota.bin"
-APP_LOAD_ADDR = 0x00438000
-APP_PREAMBLE = 0x20
-# Version-specific: stock ends at 0x7D9B54, the OTA word is 0x7FE000,
-# and the MRAM settings page is 0x7FF000. See the rebase disassembly.
-APP_MAX_END = 0x007FE000
 G2_FILE_DELTA = 0x378D13
 FONT_DSC_MAGIC = 0xA11D0001
 FONT_BITMAP_MAGIC = 0xA11D0002
@@ -92,35 +89,6 @@ def encode_bw(pc: int, target: int) -> bytes:
     first = 0xF000 | (sign << 10) | imm10
     second = 0x9000 | (j1 << 13) | (j2 << 11) | imm11
     return struct.pack("<HH", first, second)
-
-
-def crc32c_msb(data: bytes) -> int:
-    polynomial = 0x1EDC6F41
-    table = []
-    for byte in range(256):
-        value = byte << 24
-        for _ in range(8):
-            value = (
-                ((value << 1) ^ polynomial) & 0xFFFFFFFF
-                if value & 0x80000000
-                else (value << 1) & 0xFFFFFFFF
-            )
-        table.append(value)
-    crc = 0
-    for byte in data:
-        crc = ((crc << 8) & 0xFFFFFFFF) ^ table[((crc >> 24) ^ byte) & 0xFF]
-    return crc
-
-
-def mainapp(image: bytes) -> tuple[int, int, int]:
-    count = struct.unpack_from("<I", image, 8)[0]
-    for index in range(count):
-        _, offset, _, _ = struct.unpack_from("<IIII", image, 0x40 + index * 16)
-        payload_size = struct.unpack_from("<I", image, offset + 8)[0]
-        name = image[offset + 48 : offset + 128].split(b"\0")[0].decode("latin1")
-        if name.endswith(MAINAPP_SUFFIX):
-            return index, offset, payload_size
-    raise ValueError("main-app component not found")
 
 
 def compile_hook(helper: Path, source: Path, *compiler_flags: str) -> dict[str, object]:
