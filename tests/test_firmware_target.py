@@ -44,7 +44,9 @@ class FirmwareTargetTableTests(unittest.TestCase):
             {"STOCK_CHAIN_BUILD_THUMB", "LV_MALLOC_THUMB", "STOCK_DECODE_SLOT_INDIRECT",
              "STOCK_UTF8_DECODE_THUMB", "STOCK_IS_A_WORD_THUMB",
              "STOCK_GLYPH_DSC_RESUME_LO16",
-             "STOCK_GLYPH_DSC_RESUME_HI16"},
+             "STOCK_GLYPH_DSC_RESUME_HI16", "STOCK_SETTINGS_SEND_THUMB",
+             "STOCK_SETTINGS_BUFFER", "STOCK_SETTINGS_CAPACITY",
+             "STOCK_FONT_ROOT_BG", "STOCK_FONT_ROOT_FG"},
         )
         resume = self.target.glyph_lookup.address + 4 | 1
         self.assertEqual(int(defines["STOCK_GLYPH_DSC_RESUME_LO16"], 16), resume & 0xFFFF)
@@ -67,6 +69,7 @@ class FirmwareTargetTableTests(unittest.TestCase):
         delta = self.target.file_delta
         anchors = [*self.target.chain_calls, self.target.text_helper,
                    self.target.glyph_lookup, self.target.word_break,
+                   self.target.settings_hook,
                    self.target.lv_malloc, self.target.native_bitmap]
         for anchor in anchors:
             with self.subTest(address=hex(anchor.address)):
@@ -79,6 +82,19 @@ class FirmwareTargetTableTests(unittest.TestCase):
         word_break = self.target.word_break
         self.assertEqual(_bl_target(word_break.address, word_break.expect),
                          self.target.is_a_word)
+        settings = self.target.settings_hook
+        self.assertEqual(_bl_target(settings.address, settings.expect),
+                         self.target.settings_send)
+
+        def word(address: int) -> int:
+            return struct.unpack_from("<I", image, address - delta)[0]
+
+        # The responder loads its reply buffer, and font init stores both chain
+        # roots, through these literals.
+        self.assertEqual(word(self.target.settings_buffer_literal), self.target.settings_buffer)
+        for slot, literal in zip(self.target.font_root_slots, self.target.font_root_literals):
+            with self.subTest(font_root=hex(slot)):
+                self.assertEqual(word(literal), slot)
 
 
 if __name__ == "__main__":

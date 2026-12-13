@@ -163,6 +163,18 @@ Unknown custom files still fail closed; each build needs its own exact pins.
 Read [`docs/research.md`](docs/research.md) for the hook evidence and
 [`docs/flashing.md`](docs/flashing.md) before writing either lens.
 
+## Check which firmware the glasses run
+
+Stock and Thai 2.5.0.14 report the same version. The patched firmware adds a
+`g2-thai/<n>` revision and an on-glasses self-test to the settings reply:
+
+```sh
+python3 tools/read_thai_info.py --ble <right temple address or name fragment>
+```
+
+See [firmware identity and self-test](docs/firmware-info.md) for the fields
+and what each self-test bit checks.
+
 ## Safety
 
 Custom firmware voids the warranty and can brick a lens. Building never
