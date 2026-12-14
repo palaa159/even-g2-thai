@@ -9,19 +9,60 @@
   "app_max_end": "0x007FE000",
   "hooks": {
     "chain_calls": [
-      {"address": "0x004777E8", "expect": "fff774fb"},
-      {"address": "0x00477846", "expect": "fff745fb"}
+      {
+        "address": "0x004777E8",
+        "expect": "fff774fb"
+      },
+      {
+        "address": "0x00477846",
+        "expect": "fff745fb"
+      }
     ],
-    "text_helper": {"address": "0x004A08F4", "expect": "2de9f041"},
-    "glyph_lookup": {"address": "0x0050D4A4", "expect": "2de9fe4f070091469846002f10d16248"},
-    "word_break": {"address": "0x004A0532", "expect": "fff7a9fe"}
+    "text_helper": {
+      "address": "0x004A08F4",
+      "expect": "2de9f041"
+    },
+    "glyph_lookup": {
+      "address": "0x0050D4A4",
+      "expect": "2de9fe4f070091469846002f10d16248"
+    },
+    "word_break": {
+      "address": "0x004A0532",
+      "expect": "fff7a9fe"
+    },
+    "settings_send": {
+      "address": "0x004B68D2",
+      "expect": "ccf7edfa"
+    }
   },
   "stock_functions": {
     "chain_build": "0x00476ED4",
-    "lv_malloc": {"address": "0x00481E76", "expect": "70b504000025824e4ff47a713068c1f740f8"},
+    "lv_malloc": {
+      "address": "0x00481E76",
+      "expect": "70b504000025824e4ff47a713068c1f740f8"
+    },
     "utf8_decode": "0x004A0A16",
     "decode_slot_indirect": "0x004A0C64",
     "is_a_word": "0x004A0288",
-    "native_bitmap": {"address": "0x004DC5B0", "expect": "2de9fc470d000168d5f81090d1f818a08169002901d10020"}
-  }
+    "native_bitmap": {
+      "address": "0x004DC5B0",
+      "expect": "2de9fc470d000168d5f81090d1f818a08169002901d10020"
+    },
+    "settings_send": "0x00482EB0"
+  },
+  "settings_buffer": {
+    "address": "0x20072EC0",
+    "capacity": 256,
+    "literal": "0x004B6D68"
+  },
+  "font_roots": [
+    {
+      "slot": "0x2007821C",
+      "literal": "0x004779C4"
+    },
+    {
+      "slot": "0x20078220",
+      "literal": "0x004779DC"
+    }
+  ]
 }

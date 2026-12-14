@@ -41,6 +41,13 @@ class FirmwareTarget:
     utf8_decode: int
     decode_slot_indirect: int
     is_a_word: int
+    settings_hook: Anchor
+    settings_send: int
+    settings_buffer: int
+    settings_capacity: int
+    settings_buffer_literal: int
+    font_root_slots: tuple[int, ...]
+    font_root_literals: tuple[int, ...]
 
     @property
     def stock_file(self) -> str:
@@ -65,6 +72,11 @@ class FirmwareTarget:
             f"-DSTOCK_IS_A_WORD_THUMB=0x{self.is_a_word | 1:08X}u",
             f"-DSTOCK_GLYPH_DSC_RESUME_LO16=0x{resume & 0xFFFF:04x}",
             f"-DSTOCK_GLYPH_DSC_RESUME_HI16=0x{resume >> 16:04x}",
+            f"-DSTOCK_SETTINGS_SEND_THUMB=0x{self.settings_send | 1:08X}u",
+            f"-DSTOCK_SETTINGS_BUFFER=0x{self.settings_buffer:08X}u",
+            f"-DSTOCK_SETTINGS_CAPACITY={self.settings_capacity}u",
+            f"-DSTOCK_FONT_ROOT_BG=0x{self.font_root_slots[0]:08X}u",
+            f"-DSTOCK_FONT_ROOT_FG=0x{self.font_root_slots[1]:08X}u",
         ]
 
 
@@ -106,6 +118,13 @@ def load(version: str | None = None) -> FirmwareTarget:
         utf8_decode=_int(stock["utf8_decode"]),
         decode_slot_indirect=_int(stock["decode_slot_indirect"]),
         is_a_word=_int(stock["is_a_word"]),
+        settings_hook=_anchor(hooks["settings_send"]),
+        settings_send=_int(stock["settings_send"]),
+        settings_buffer=_int(data["settings_buffer"]["address"]),
+        settings_capacity=int(data["settings_buffer"]["capacity"]),
+        settings_buffer_literal=_int(data["settings_buffer"]["literal"]),
+        font_root_slots=tuple(_int(entry["slot"]) for entry in data["font_roots"]),
+        font_root_literals=tuple(_int(entry["literal"]) for entry in data["font_roots"]),
     )
 
 
