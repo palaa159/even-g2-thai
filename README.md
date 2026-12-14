@@ -103,6 +103,25 @@ or flashing. It covers official OTA discovery, APK/API analysis, address
 relocation, checksum and MRAM gates, rollback evidence, and worked versioned
 rebase records.
 
+## Flash and roll back
+
+`flash.sh` reproduces the whole flow. The write itself stays a manual step in
+the Case-USB WebFlasher, one temple at a time.
+
+```sh
+./flash.sh prepare ~/Downloads/g2-thai-flash   # build, check pins, copy both images + SHA256SUMS
+./flash.sh flash ~/Downloads/g2-thai-flash     # verify, print the steps, serve the writer
+./flash.sh rollback ~/Downloads/g2-thai-flash  # verify stock, print the steps, serve the writer
+./flash.sh verify ~/Downloads/g2-thai-flash    # identify each .bin by SHA-256
+```
+
+The kit directory defaults to `build/flash-kit` and is never committed: it holds
+Even's stock image, which this project does not redistribute. Keep it after
+flashing, because its stock image is the rollback, and `flash`/`rollback` seed
+the build cache from it so recovery does not depend on Even's CDN. `flash`
+refuses to start without a verified rollback image. The step-by-step guide,
+checks between temples and rollback notes are in [`docs/flashing.md`](docs/flashing.md).
+
 ## Flashing companion (vendored WebFlasher)
 
 Hardware flashes use the charging-case USB writer from AM-Guru's
