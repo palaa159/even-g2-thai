@@ -4,6 +4,9 @@ This project writes firmware only through the vendored WebFlasher Case-USB
 route. Do not use `g2flash.py`, direct BLE flashing, or an automatic stock
 recovery panel for the Thai artifact.
 
+`./flash.sh` automates every step below except the write itself; run
+`./flash.sh` with no arguments for its commands. The manual equivalent follows.
+
 ## 1. Build and verify
 
 ```sh
@@ -68,11 +71,24 @@ Only after these checks pass should the other temple be flashed. The patched
 firmware intentionally reports stock version `2.5.0.14`, so version liveness
 does not distinguish the Thai build; dashboard and rendering checks do.
 
+To keep both images together outside the build tree:
+
+```sh
+./flash.sh prepare ~/Downloads/g2-thai-flash
+./flash.sh flash ~/Downloads/g2-thai-flash
+```
+
 ## Rollback
 
-Use the same manual Case recovery panel with `.cache/g2_2.5.0.14.bin`, one
-temple at a time. The retained stock bundle is the deterministic rollback
-artifact.
+```sh
+./flash.sh rollback ~/Downloads/g2-thai-flash
+```
+
+This verifies the kit's stock image by SHA-256, copies it into `.cache/` if a
+fresh clone lacks it, prints the steps and serves the writer. Manually: use the
+same Case recovery panel with `.cache/g2_2.5.0.14.bin`, one temple at a time,
+then confirm the Even app reconnects and Thai text falls back to stock
+rendering. The retained stock bundle is the deterministic rollback artifact.
 
 The Case-USB writer identifies both 2.5.0.14 images by exact local pins.
 Use the local-file selector for rollback.
