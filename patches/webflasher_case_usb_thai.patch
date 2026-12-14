@@ -140,10 +140,10 @@ index 930b49b..7a95cf4 100644
      throw new Error(
 diff --git a/src/lib/localTempleFlashTargets.js b/src/lib/localTempleFlashTargets.js
 new file mode 100644
-index 0000000..2903459
+index 0000000..f7178d9
 --- /dev/null
 +++ b/src/lib/localTempleFlashTargets.js
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,56 @@
 +// Locally supplied firmware that is intentionally allowed only through the
 +// charging-case writer. These pins are independent of the hosted catalog: a
 +// local file must match the whole-bundle and Apollo-main digests below.
@@ -161,6 +161,25 @@ index 0000000..2903459
 +    baseVersion: "2.5.0.14",
 +    capabilities: [
 +      "Uses the stock G2 2.5.0.14 container with the native-resolution Maitree ExtraLight font with Thai SARA AM and contextual vowel/tone positioning.",
++      "Accepted only through the charging-case USB writer; direct Bluetooth update remains blocked.",
++      "Hash-pinned and structurally verified, but not yet validated by a Case-USB hardware transfer.",
++    ],
++  }),
++  // Faceclaw's custom firmware (palaa159/g2flash, revision 45) on stock
++  // 2.5.0.14. Keep in sync with OUT_SHA256 in g2flash's build_cfw.sh and the
++  // embedded patch set in Faceclaw's app/g2/firmware/cfw-patches.ts.
++  Object.freeze({
++    imageSha256: "f0eb63523e473783b3afb43c592b3efae3f397a6912ff07d5fdf8e9805768cdd",
++    mainSha256: "bfc669d9fc93148a9b1e01a7614504fb5536aab958c353231056ddf258ac9f68",
++    mainBytes: 3894372,
++    version: "2.5.0.14",
++    reportedVersion: "2.5.0.14",
++    label: "Faceclaw G2 2.5.0.14 · revision 45 · local Case USB only",
++    hardwareValidated: false,
++    localOnly: true,
++    baseVersion: "2.5.0.14",
++    capabilities: [
++      "Uses the stock G2 2.5.0.14 container with Faceclaw's g2flash patch set (Faceclaw/45) appended to the Apollo main.",
 +      "Accepted only through the charging-case USB writer; direct Bluetooth update remains blocked.",
 +      "Hash-pinned and structurally verified, but not yet validated by a Case-USB hardware transfer.",
 +    ],
@@ -230,7 +249,7 @@ index 7472727..8d2f58c 100644
    const catalog = JSON.parse(
      await readFile(
 diff --git a/tests/firmware.test.mjs b/tests/firmware.test.mjs
-index aa6636f..8a14196 100644
+index aa6636f..fda84b2 100644
 --- a/tests/firmware.test.mjs
 +++ b/tests/firmware.test.mjs
 @@ -32,6 +32,7 @@ import {
@@ -241,7 +260,7 @@ index aa6636f..8a14196 100644
  import {
    POGO_BRIDGE_OBSERVED_33_SHA256,
    POGO_BRIDGE_SHA256,
-@@ -193,6 +194,23 @@ test("recognizes the exact reviewed CFW trust pin", () => {
+@@ -193,6 +194,32 @@ test("recognizes the exact reviewed CFW trust pin", () => {
    );
  });
  
@@ -251,6 +270,15 @@ index aa6636f..8a14196 100644
 +  assert.equal(trust.trust, "local-hash-pinned");
 +  assert.equal(trust.baseVersion, "2.5.0.14");
 +  assert.equal(trust.capabilities.some((value) => /Thai SARA AM/i.test(value)), true);
++});
++
++test("recognizes the exact local Faceclaw G2 2.5.0.14 pin", () => {
++  const faceclaw = LOCAL_G2_TEMPLE_FLASH_TARGETS.find((target) => target.label.startsWith("Faceclaw"));
++  const trust = classifyG2Firmware(faceclaw.imageSha256);
++  assert.equal(trust.trust, "local-hash-pinned");
++  assert.equal(trust.channel, "custom");
++  assert.equal(trust.baseVersion, "2.5.0.14");
++  assert.equal(faceclaw.localOnly, true);
 +});
 +
 +test("recognizes local 2.5.0.14 rollback as official stock", () => {

@@ -78,6 +78,28 @@ To keep both images together outside the build tree:
 ./flash.sh flash ~/Downloads/g2-thai-flash
 ```
 
+## Faceclaw firmware on 2.5.0.14
+
+The writer also pins Faceclaw's custom firmware (palaa159/g2flash, revision
+45), which is built on the same stock 2.5.0.14 container and still reports
+`2.5.0.14`, so the same Case recovery panel and the same stock rollback apply.
+It cannot be combined with the Thai build (both append to the Apollo main and
+together they overflow it); flashing it replaces the Thai build on that temple.
+
+Build it from the kit's stock image and check the hash:
+
+```sh
+git clone https://github.com/palaa159/g2flash.git
+python3 g2flash/patches/apply_patches.py ~/Downloads/g2-thai-flash/g2_2.5.0.14.bin \
+  g2flash/patches/cfw_patches.json ~/Downloads/g2-thai-flash/g2_2.5.0.14_faceclaw.bin
+shasum -a 256 ~/Downloads/g2-thai-flash/g2_2.5.0.14_faceclaw.bin
+# f0eb63523e473783b3afb43c592b3efae3f397a6912ff07d5fdf8e9805768cdd
+```
+
+Then `make webflasher-serve`, choose that file, and follow "Flash one lens
+first" above: one temple, then check that the Even app or Faceclaw reconnects
+before touching the other. Roll back with the stock image as below.
+
 ## Rollback
 
 ```sh

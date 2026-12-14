@@ -125,6 +125,7 @@ class BuildSetupTests(unittest.TestCase):
             Path(f"patches/webflasher_case_usb_upgrade_{version}_to_2.5.0.14.patch")
             for version in (
                 "2.4.0.24", "2.4.1.4", "2.5.0.14_original", "2.5.0.14_tuned_a8", "2.5.0.14_initial_a1",
+                "2.5.0.14_thai",
             )
         ]
         fixtures = (Path("Makefile"), Path("tools/check_webflasher_pin.py"),
