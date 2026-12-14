@@ -93,7 +93,7 @@ git clone https://github.com/palaa159/g2flash.git
 python3 g2flash/patches/apply_patches.py ~/Downloads/g2-thai-flash/g2_2.5.0.14.bin \
   g2flash/patches/cfw_patches.json ~/Downloads/g2-thai-flash/g2_2.5.0.14_faceclaw.bin
 shasum -a 256 ~/Downloads/g2-thai-flash/g2_2.5.0.14_faceclaw.bin
-# f0eb63523e473783b3afb43c592b3efae3f397a6912ff07d5fdf8e9805768cdd
+# cf16827d1c5ce20908d7b652c9db60219082915be1cabcb81211c2be8709206a
 ```
 
 Then `make webflasher-serve`, choose that file, and follow "Flash one lens

@@ -140,7 +140,7 @@ index 930b49b..7a95cf4 100644
      throw new Error(
 diff --git a/src/lib/localTempleFlashTargets.js b/src/lib/localTempleFlashTargets.js
 new file mode 100644
-index 0000000..f7178d9
+index 0000000..11c4d3d
 --- /dev/null
 +++ b/src/lib/localTempleFlashTargets.js
 @@ -0,0 +1,56 @@
@@ -169,9 +169,9 @@ index 0000000..f7178d9
 +  // 2.5.0.14. Keep in sync with OUT_SHA256 in g2flash's build_cfw.sh and the
 +  // embedded patch set in Faceclaw's app/g2/firmware/cfw-patches.ts.
 +  Object.freeze({
-+    imageSha256: "f0eb63523e473783b3afb43c592b3efae3f397a6912ff07d5fdf8e9805768cdd",
-+    mainSha256: "bfc669d9fc93148a9b1e01a7614504fb5536aab958c353231056ddf258ac9f68",
-+    mainBytes: 3894372,
++    imageSha256: "cf16827d1c5ce20908d7b652c9db60219082915be1cabcb81211c2be8709206a",
++    mainSha256: "7508c1ecf108790084daaf7609ba894b53e9648d6ab30a96203e08a9164c63c2",
++    mainBytes: 3879684,
 +    version: "2.5.0.14",
 +    reportedVersion: "2.5.0.14",
 +    label: "Faceclaw G2 2.5.0.14 · revision 45 · local Case USB only",
