@@ -128,23 +128,23 @@ Hardware flashes use the charging-case USB writer from AM-Guru's
 `evenRealities-webflasher`, vendored as a submodule at
 `third_party/evenRealities-webflasher` and carried as
 [`patches/webflasher_case_usb_thai.patch`](patches/webflasher_case_usb_thai.patch)
-on top of pinned upstream commit `c437fdf`. The patch adds exact-hash
-Case-USB pins for this artifact and its matching stock rollback image
+on top of pinned upstream commit `946d619` (2026-12-05). The patch adds exact-hash
+Case-USB pins for our custom images and the matching stock rollback image
 (`localTempleFlashTargets.js`); direct Bluetooth flashing stays rejected.
 
-The companion remains pinned to the reviewed revision with our local-file
-support. SybilSight's later removal of custom firmware support is not imported.
-The two Even CDN downloads of stock 2.5.0.14 matched byte-for-byte and agreed
-with the update API's size and MD5. See the [2.5.0.14 rebase evidence](docs/rebases/2.5.0.14.md).
-Load either 2.5.0.14 image from disk. The vendored companion's catalog predates this release.
+Upstream's later commits are taken (stock 2.2.10.10 to 2.5.0.14 archived and pinned,
+Case-port picker and pogo recovery safeguards), except `0a94940` "Remove custom firmware
+support", which the patch reverts so local-file custom images keep working.
+The archived stock 2.5.0.14 is byte-identical to the two Even CDN downloads
+(SHA-256 `f6a55cd1…652e`); see the [2.5.0.14 rebase evidence](docs/rebases/2.5.0.14.md).
 
 ```sh
 make webflasher
 make webflasher-serve
 ```
 
-The target initializes the submodule, applies the patch or upgrades existing
-2.4.0.24, 2.4.1.4 and previous 2.5.0.14 A8 and A1 pins, and verifies the native A1
+The target initializes the submodule, moves an older checkout onto the pinned base
+(stashing any local edits there first), applies the patch, and verifies the native A1
 bundle and stock rollback hashes. `make webflasher-serve` installs the committed WebFlasher
 dependencies with `npm ci` before starting Vite, so a fresh checkout does not
 fail with `vite: command not found`. Run the vendored project's own tests and

@@ -1,8 +1,10 @@
 .PHONY: python-version build patch test check benchmark-blackwall webflasher webflasher-serve
 
 WEBFLASHER_DIR := third_party/evenRealities-webflasher
-TARGET_VERSION := $(shell cat patches/targets/CURRENT)
-WEBFLASHER_UPGRADES := $(wildcard patches/webflasher_case_usb_upgrade_*_to_$(TARGET_VERSION).patch)
+# Upstream AM-Guru/evenRealities-webflasher 946d619 (2026-12-05) with its custom-firmware
+# removal (0a94940) reverted and our Case-USB pins added by WEBFLASHER_PATCH.
+WEBFLASHER_BASE := 946d619ddd25633956f41ffcfd81289a6746a8e8
+WEBFLASHER_PATCH := patches/webflasher_case_usb_thai.patch
 
 # Regeneration and tests pin fontTools 4.66.1, which needs Python 3.10+.
 python-version:
@@ -26,17 +28,22 @@ benchmark-blackwall: build
 
 webflasher: build
 	@test -e "$(WEBFLASHER_DIR)/.git" || git submodule update --init "$(WEBFLASHER_DIR)"
-	@if [ -f "$(WEBFLASHER_DIR)/src/lib/localTempleFlashTargets.js" ]; then \
-	  for upgrade in $(WEBFLASHER_UPGRADES); do \
-	    if git -C "$(WEBFLASHER_DIR)" apply --check "../../$$upgrade" 2>/dev/null; then \
-	      git -C "$(WEBFLASHER_DIR)" apply "../../$$upgrade" && echo "applied $$upgrade"; \
-	      exit $$?; \
-	    fi; \
-	  done; \
+	@if [ "$$(git -C "$(WEBFLASHER_DIR)" rev-parse HEAD)" != "$(WEBFLASHER_BASE)" ]; then \
+	  if [ -n "$$(git -C "$(WEBFLASHER_DIR)" status --porcelain)" ]; then \
+	    git -C "$(WEBFLASHER_DIR)" stash push --include-untracked \
+	      -m "even-g2-thai: WebFlasher changes before rebase onto $(WEBFLASHER_BASE)" && \
+	    echo "stashed previous WebFlasher changes (git -C $(WEBFLASHER_DIR) stash list)"; \
+	  fi; \
+	  git -C "$(WEBFLASHER_DIR)" cat-file -e "$(WEBFLASHER_BASE)^{commit}" 2>/dev/null || \
+	    git -C "$(WEBFLASHER_DIR)" fetch origin "$(WEBFLASHER_BASE)" || exit 1; \
+	  git -C "$(WEBFLASHER_DIR)" checkout --detach "$(WEBFLASHER_BASE)" || exit 1; \
+	fi
+	@if git -C "$(WEBFLASHER_DIR)" apply --reverse --check ../../$(WEBFLASHER_PATCH) 2>/dev/null; then \
+	  echo "already applied $(WEBFLASHER_PATCH)"; \
+	elif [ -f "$(WEBFLASHER_DIR)/src/lib/localTempleFlashTargets.js" ]; then \
+	  echo "WebFlasher has local edits on top of $(WEBFLASHER_PATCH); checking pins"; \
 	else \
-	  git -C "$(WEBFLASHER_DIR)" checkout --detach c437fdf22b71c7e3c0b9de2b4669d8a4847ce919 && \
-	  git -C "$(WEBFLASHER_DIR)" apply ../../patches/webflasher_case_usb_thai.patch && \
-	  echo "applied patches/webflasher_case_usb_thai.patch"; \
+	  git -C "$(WEBFLASHER_DIR)" apply ../../$(WEBFLASHER_PATCH) && echo "applied $(WEBFLASHER_PATCH)"; \
 	fi
 	python3 tools/check_webflasher_pin.py
 

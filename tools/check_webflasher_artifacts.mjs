@@ -30,7 +30,8 @@ for (const [path, channel] of [
   assert.equal(firmware.g2Version, "2.5.0.14");
   assert.equal(firmware.provenance.channel, channel);
   assert.equal(firmware.templeFlashEligible, true);
-  assert.equal(firmware.templeFlashTarget.localOnly, true);
+  // Stock 2.5.0.14 is also in the archived catalog; that pin wins there.
+  assert.equal(firmware.templeFlashTarget.localOnly, channel === "custom" ? true : undefined);
   assert.equal(firmware.templeFlashTarget.hardwareValidated, false);
   assert.equal(firmware.components.length, 6);
   if (channel === "custom") assert.equal(firmware.caseRecoveryEligible, false);
