@@ -83,18 +83,27 @@ To keep both images together outside the build tree:
 The writer also pins Faceclaw's custom firmware (palaa159/g2flash, revision
 45), which is built on the same stock 2.5.0.14 container and still reports
 `2.5.0.14`, so the same Case recovery panel and the same stock rollback apply.
-It cannot be combined with the Thai build (both append to the Apollo main and
-together they overflow it); flashing it replaces the Thai build on that temple.
+There are two Faceclaw images:
 
-Build it from the kit's stock image and check the hash:
+- **Faceclaw + Thai** (`088f096d…3c38`): this Thai build with Faceclaw layered
+  on top (`./build_cfw.sh --with-thai` in g2flash). Stock screens keep Thai.
+  To fit, it leaves out the compressed font bitmaps the native-A1 renderer never
+  reads; the Thai code is byte-identical to this build.
+- **Faceclaw only** (`54537311…9ce6`): replaces the Thai build. Faceclaw's own
+  text, Thai included, is drawn on the phone either way.
+
+Build the combined image from the kit's stock image and check the hash:
 
 ```sh
 git clone https://github.com/palaa159/g2flash.git
 python3 g2flash/patches/apply_patches.py ~/Downloads/g2-thai-flash/g2_2.5.0.14.bin \
-  g2flash/patches/cfw_patches.json ~/Downloads/g2-thai-flash/g2_2.5.0.14_faceclaw.bin
-shasum -a 256 ~/Downloads/g2-thai-flash/g2_2.5.0.14_faceclaw.bin
-# 54537311ad368d0fdccdb95efa4c0f46723f4f39f42cbf93da50e7a7b57b9ce6
+  g2flash/patches/cfw_thai_patches.json ~/Downloads/g2-thai-flash/g2_2.5.0.14_faceclaw_thai.bin
+shasum -a 256 ~/Downloads/g2-thai-flash/g2_2.5.0.14_faceclaw_thai.bin
+# 088f096d9e60e7532ced5b1d5d50339d03e3625f0c0d8b20e6a4b1d611da3c38
 ```
+
+For Faceclaw only, use `cfw_patches.json` instead; it should hash to
+`54537311ad368d0fdccdb95efa4c0f46723f4f39f42cbf93da50e7a7b57b9ce6`.
 
 Then `make webflasher-serve`, choose that file, and follow "Flash one lens
 first" above: one temple, then check that the Even app or Faceclaw reconnects
