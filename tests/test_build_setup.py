@@ -111,7 +111,7 @@ class BuildSetupTests(unittest.TestCase):
         self.assertIn("g2flash not found at " + str(missing), result.stdout)
         self.assertFalse(self.helper.exists())
 
-    def test_webflasher_upgrades_existing_local_pins(self):
+    def test_webflasher_moves_old_checkout_onto_pinned_base(self):
         companion_dir = Path("third_party/evenRealities-webflasher")
         source = ROOT / companion_dir
         artifact = Path("build/g2_2.5.0.14_thai.bin")
@@ -121,16 +121,8 @@ class BuildSetupTests(unittest.TestCase):
 
         current_patch = Path("patches/webflasher_case_usb_thai.patch")
         patch_spec = Path("patches/thai_patches.json")
-        upgrades = [
-            Path(f"patches/webflasher_case_usb_upgrade_{version}_to_2.5.0.14.patch")
-            for version in (
-                "2.4.0.24", "2.4.1.4", "2.5.0.14_original", "2.5.0.14_tuned_a8", "2.5.0.14_initial_a1",
-                "2.5.0.14_thai", "2.5.0.14_faceclaw_f0eb", "2.5.0.14_faceclaw_cf16",
-                "2.5.0.14_faceclaw_5453",
-            )
-        ]
         fixtures = (Path("Makefile"), Path("tools/check_webflasher_pin.py"),
-                    current_patch, patch_spec, artifact, stock, *upgrades)
+                    current_patch, patch_spec, artifact, stock)
         for fixture in fixtures:
             destination = self.checkout / fixture
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -138,27 +130,37 @@ class BuildSetupTests(unittest.TestCase):
 
         companion = self.checkout / companion_dir
         self.git(self.checkout, "clone", "-q", "--shared", str(source), str(companion))
-        pinned_commit = self.git(ROOT, "rev-parse", f"HEAD:{companion_dir.as_posix()}")
-        self.git(companion, "checkout", "--detach", pinned_commit)
-        self.git(companion, "apply", str(self.checkout / current_patch))
+        pinned_commit = self.git(ROOT, "rev-parse", f":{companion_dir.as_posix()}")
+        self.assertIn(f"WEBFLASHER_BASE := {pinned_commit}",
+                      (ROOT / "Makefile").read_text())
+        # Stand-in for an older patched checkout (for example the c437fdf base):
+        # a different HEAD, tracked local edits and an untracked pin file.
+        self.git(companion, "checkout", "-q", "--detach", pinned_commit)
+        readme = companion / "README.md"
+        readme.write_text(readme.read_text() + "\nolder base\n")
+        self.git(companion, "add", "README.md")
+        self.commit(companion)
         unrelated = companion / "src/lib/catalogCoverage.js"
-        local_bytes = unrelated.read_bytes() + b"\n// Local edit to retain.\n"
-        unrelated.write_bytes(local_bytes)
-        setup = ["make", "-o", "build", "webflasher"]
+        unrelated.write_bytes(unrelated.read_bytes() + b"\n// Local edit to retain.\n")
+        (companion / "src/lib/localTempleFlashTargets.js").write_text("// old pins\n")
 
-        for upgrade in upgrades:
-            with self.subTest(upgrade=upgrade.name):
-                self.git(companion, "apply", "--reverse", str(self.checkout / upgrade))
-                for apply_upgrade in (True, False):
-                    result = subprocess.run(setup, cwd=self.checkout, env=self.env, text=True,
-                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                            timeout=30)
-                    self.assertEqual(result.returncode, 0, result.stdout)
-                    self.assertIn("webflasher pin matches artifact", result.stdout)
-                    self.assertIn("webflasher pin matches stock rollback", result.stdout)
-                    self.assertEqual(f"applied {upgrade}" in result.stdout, apply_upgrade)
-                self.git(companion, "apply", "--reverse", "--check", str(self.checkout / current_patch))
-                self.assertEqual(unrelated.read_bytes(), local_bytes)
+        setup = ["make", "-o", "build", "webflasher"]
+        for expected in ("applied", "already applied"):
+            with self.subTest(run=expected):
+                result = subprocess.run(setup, cwd=self.checkout, env=self.env, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                        timeout=60)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertIn(f"{expected} {current_patch}", result.stdout)
+                self.assertIn("webflasher pin matches artifact", result.stdout)
+                self.assertIn("webflasher pin matches stock rollback", result.stdout)
+                self.assertEqual(self.git(companion, "rev-parse", "HEAD"), pinned_commit)
+                self.git(companion, "apply", "--reverse", "--check",
+                         str(self.checkout / current_patch))
+        stashed = self.git(companion, "stash", "show", "--include-untracked",
+                           "--name-only", "stash@{0}")
+        self.assertIn("src/lib/catalogCoverage.js", stashed)
+        self.assertIn("src/lib/localTempleFlashTargets.js", stashed)
 
         pin = companion / "src/lib/localTempleFlashTargets.js"
         stock_sha = json.loads((ROOT / patch_spec).read_text())["base_sha256"]

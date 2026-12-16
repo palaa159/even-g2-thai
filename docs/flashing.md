@@ -23,11 +23,9 @@ build/g2_2.5.0.14_thai.bin
 ```
 
 `make webflasher` verifies the exact native A1 bundle and Apollo-main hashes
-in the Case-USB writer. It also upgrades the project's existing 2.4.0.24,
-2.4.1.4 and previous 2.5.0.14 A8 and A1 companion patches in place when the update
-hunks apply cleanly. If local edits touch a pin
-hunk, reconcile the edits with the matching upgrade patch in `patches/` before
-running `make webflasher` again.
+in the Case-USB writer. A WebFlasher checkout on an older base (such as the
+earlier `c437fdf` one) is moved to the pinned `946d619` base; its local edits are
+kept in `git -C third_party/evenRealities-webflasher stash list`.
 
 ## 2. Prepare the Case-USB writer
 
