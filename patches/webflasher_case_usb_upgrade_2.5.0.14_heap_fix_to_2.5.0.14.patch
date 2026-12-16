@@ -1,8 +1,9 @@
 diff --git a/src/lib/localTempleFlashTargets.js b/src/lib/localTempleFlashTargets.js
-index 2903459..0000000 100644
+index 00f4675..80b871a 100644
 --- a/src/lib/localTempleFlashTargets.js
 +++ b/src/lib/localTempleFlashTargets.js
-@@ -5,7 +5,7 @@
+@@ -4,9 +4,9 @@
+ 
  export const LOCAL_G2_TEMPLE_FLASH_TARGETS = Object.freeze([
    Object.freeze({
 -    imageSha256: "6e3acc3112c01d7075eccfb736c8128835221faf4c8004e3b3ab59df6b9a594c",
@@ -13,3 +14,31 @@ index 2903459..0000000 100644
 +    mainBytes: 3886152,
      version: "2.5.0.14",
      reportedVersion: "2.5.0.14",
+     label: "Thai G2 2.5.0.14 · Maitree ExtraLight · local Case USB only",
+@@ -38,6 +38,26 @@ export const LOCAL_G2_TEMPLE_FLASH_TARGETS = Object.freeze([
+       "Hash-pinned and structurally verified, but not yet validated by a Case-USB hardware transfer.",
+     ],
+   }),
++  // Faceclaw's firmware layered over the Thai build above (g2flash
++  // ./build_cfw.sh --with-thai): Thai on stock screens while Faceclaw runs.
++  // Keep in sync with THAI_OUT_SHA256 in g2flash's build_cfw.sh and the
++  // embedded patch set in Faceclaw's app/g2/firmware/cfw-patches.ts.
++  Object.freeze({
++    imageSha256: "088f096d9e60e7532ced5b1d5d50339d03e3625f0c0d8b20e6a4b1d611da3c38",
++    mainSha256: "c35f2f06cad4fe1cbf765510be9213d857de1cec969d9908efe5fa524a820375",
++    mainBytes: 3940152,
++    version: "2.5.0.14",
++    reportedVersion: "2.5.0.14",
++    label: "Faceclaw + Thai G2 2.5.0.14 · revision 45 · local Case USB only",
++    hardwareValidated: false,
++    localOnly: true,
++    baseVersion: "2.5.0.14",
++    capabilities: [
++      "Uses the stock G2 2.5.0.14 container with the Thai Maitree ExtraLight build and Faceclaw's g2flash patch set (Faceclaw/45) appended to the Apollo main.",
++      "Accepted only through the charging-case USB writer; direct Bluetooth update remains blocked.",
++      "Hash-pinned and structurally verified, but not yet validated by a Case-USB hardware transfer.",
++    ],
++  }),
+   // Same-version rollback, loaded from the verified local CDN download.
+   // Keep it independent of this older companion's hosted stock catalog.
+   Object.freeze({
