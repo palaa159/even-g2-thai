@@ -1660,10 +1660,10 @@ index 9732fce..c2e9512 100644
      throw new Error(
 diff --git a/src/lib/localTempleFlashTargets.js b/src/lib/localTempleFlashTargets.js
 new file mode 100644
-index 0000000..80b871a
+index 0000000..461336f
 --- /dev/null
 +++ b/src/lib/localTempleFlashTargets.js
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,98 @@
 +// Locally supplied firmware that is intentionally allowed only through the
 +// charging-case writer. These pins are independent of the hosted catalog: a
 +// local file must match the whole-bundle and Apollo-main digests below.
@@ -1720,6 +1720,28 @@ index 0000000..80b871a
 +    baseVersion: "2.5.0.14",
 +    capabilities: [
 +      "Uses the stock G2 2.5.0.14 container with the Thai Maitree ExtraLight build and Faceclaw's g2flash patch set (Faceclaw/45) appended to the Apollo main.",
++      "Accepted only through the charging-case USB writer; direct Bluetooth update remains blocked.",
++      "Hash-pinned and structurally verified, but not yet validated by a Case-USB hardware transfer.",
++    ],
++  }),
++  // The same, small enough for Case USB (g2flash ./build_cfw.sh
++  // --with-thai-lite): Faceclaw without mic control, keyboard, R1 ring, iPhone
++  // notifications, ALS or compass, and Thai at 16, 20 and 24 px. Its main
++  // payload is the size of the Thai build, the largest that has passed FINISH.
++  // Keep in sync with THAI_LITE_OUT_SHA256 in g2flash's build_cfw.sh and the
++  // embedded patch set in Faceclaw's app/g2/firmware/cfw-patches.ts.
++  Object.freeze({
++    imageSha256: "f9296c1b34f040d223314dad6bd0169ae7293b8fd6b10cbed946b926e87b85c2",
++    mainSha256: "1533f1be1308e2efa73da777b1ab95586a935ddee7f0776bb93a87a5be1d7296",
++    mainBytes: 3886152,
++    version: "2.5.0.14",
++    reportedVersion: "2.5.0.14",
++    label: "Faceclaw lite + Thai G2 2.5.0.14 · revision 45 · local Case USB only",
++    hardwareValidated: false,
++    localOnly: true,
++    baseVersion: "2.5.0.14",
++    capabilities: [
++      "Uses the stock G2 2.5.0.14 container with the Thai Maitree ExtraLight build (16, 20 and 24 px) and Faceclaw's lite g2flash patch set (Faceclaw/45 lite) appended to the Apollo main.",
 +      "Accepted only through the charging-case USB writer; direct Bluetooth update remains blocked.",
 +      "Hash-pinned and structurally verified, but not yet validated by a Case-USB hardware transfer.",
 +    ],
@@ -2766,7 +2788,7 @@ index 0000000..03f7036
 +  assert.equal(operationProgress("backup", 1).completed, 10);
 +});
 diff --git a/tests/firmware.test.mjs b/tests/firmware.test.mjs
-index a1268ce..d0b6a15 100644
+index a1268ce..0732252 100644
 --- a/tests/firmware.test.mjs
 +++ b/tests/firmware.test.mjs
 @@ -9,6 +9,14 @@ import {
@@ -2792,7 +2814,7 @@ index a1268ce..d0b6a15 100644
  import {
    POGO_BRIDGE_OBSERVED_33_SHA256,
    POGO_BRIDGE_SHA256,
-@@ -173,12 +182,122 @@ test("rejects a stale Apollo inner CRC even when the outer CRC is refreshed", ()
+@@ -173,12 +182,132 @@ test("rejects a stale Apollo inner CRC even when the outer CRC is refreshed", ()
    assert.throws(() => parseEvenOTA(bundle), /inner CRC-32/);
  });
  
@@ -2834,6 +2856,16 @@ index a1268ce..d0b6a15 100644
 +  assert.equal(trust.channel, "custom");
 +  assert.equal(trust.baseVersion, "2.5.0.14");
 +  assert.equal(combined.localOnly, true);
++});
++
++test("recognizes the exact local Faceclaw lite + Thai G2 2.5.0.14 pin", () => {
++  const lite = LOCAL_G2_TEMPLE_FLASH_TARGETS.find((target) => target.label.startsWith("Faceclaw lite + Thai"));
++  const trust = classifyG2Firmware(lite.imageSha256);
++  assert.equal(trust.trust, "local-hash-pinned");
++  assert.equal(trust.channel, "custom");
++  assert.equal(trust.baseVersion, "2.5.0.14");
++  assert.equal(lite.localOnly, true);
++  assert.equal(lite.mainBytes % 6000, 4152);
 +});
 +
 +test("recognizes local 2.5.0.14 rollback as official stock", () => {
@@ -2920,7 +2952,7 @@ index a1268ce..d0b6a15 100644
  });
  
  test("decodes and safely toggles a complemented option word", () => {
-@@ -445,7 +564,7 @@ test("records successful case-pogo transfers and enables only the guarded browse
+@@ -445,7 +574,7 @@ test("records successful case-pogo transfers and enables only the guarded browse
    assert.equal(POGO_TRANSFER_RESEARCH.caseUsbBridge.attempts, 40);
    assert.equal(
      POGO_TRANSFER_RESEARCH.caseUsbBridge.status,
@@ -2929,7 +2961,7 @@ index a1268ce..d0b6a15 100644
    );
    assert.equal(
      POGO_TRANSFER_RESEARCH.caseUsbBridge.currentSourceReviewGate,
-@@ -569,11 +688,11 @@ test("records successful case-pogo transfers and enables only the guarded browse
+@@ -569,11 +698,11 @@ test("records successful case-pogo transfers and enables only the guarded browse
    );
    assert.equal(
      POGO_TRANSFER_RESEARCH.caseUsbBridge.successfulTransfers.right.acceptedBytes,
@@ -2943,7 +2975,7 @@ index a1268ce..d0b6a15 100644
    );
    assert.equal(
      POGO_TRANSFER_RESEARCH.caseUsbBridge.successfulTransfers.right.finishAckReceived,
-@@ -585,11 +704,11 @@ test("records successful case-pogo transfers and enables only the guarded browse
+@@ -585,11 +714,11 @@ test("records successful case-pogo transfers and enables only the guarded browse
    );
    assert.equal(
      POGO_TRANSFER_RESEARCH.caseUsbBridge.successfulTransfers.left.acceptedBytes,
@@ -2957,7 +2989,7 @@ index a1268ce..d0b6a15 100644
    );
    assert.equal(
      POGO_TRANSFER_RESEARCH.caseUsbBridge.successfulTransfers.left.finishAckReceived,
-@@ -627,52 +746,52 @@ test("records successful case-pogo transfers and enables only the guarded browse
+@@ -627,52 +756,52 @@ test("records successful case-pogo transfers and enables only the guarded browse
    assert.equal(POGO_TRANSFER_RESEARCH.caseUsbBridge.attempts, 40);
    assert.equal(POGO_TRANSFER_RESEARCH.caseUsbBridge.completeWiredTransfers, 7);
    assert.equal(

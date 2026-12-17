@@ -81,27 +81,34 @@ To keep both images together outside the build tree:
 The writer also pins Faceclaw's custom firmware (palaa159/g2flash, revision
 45), which is built on the same stock 2.5.0.14 container and still reports
 `2.5.0.14`, so the same Case recovery panel and the same stock rollback apply.
-There are two Faceclaw images:
+There are three Faceclaw images:
 
-- **Faceclaw + Thai** (`088f096d…3c38`): this Thai build with Faceclaw layered
-  on top (`./build_cfw.sh --with-thai` in g2flash). Stock screens keep Thai.
-  To fit, it leaves out the compressed font bitmaps the native-A1 renderer never
-  reads; the Thai code is byte-identical to this build.
+- **Faceclaw lite + Thai** (`f9296c1b…85c2`, use this one): Thai at 16, 20 and
+  24 px with Faceclaw layered on top (`./build_cfw.sh --with-thai-lite` in
+  g2flash). Stock screens keep Thai; text that would use a larger Thai size
+  gets 24 px. Faceclaw leaves out mic control, the Bluetooth keyboard, the R1
+  ring, iPhone notifications, the ambient light sensor and the compass. Its
+  main payload is 3,886,152 B, the same as this Thai build.
+- **Faceclaw + Thai** (`088f096d…3c38`): all eight Thai sizes and every
+  Faceclaw feature (`./build_cfw.sh --with-thai`). The left temple accepted
+  all of its data on 2026-12-17 and then refused it at the final check
+  (FINISH status 1). Every image that has passed is at most 3,886,152 B; this
+  one is 3,940,152 B. Not recommended.
 - **Faceclaw only** (`54537311…9ce6`): replaces the Thai build. Faceclaw's own
   text, Thai included, is drawn on the phone either way.
 
-Build the combined image from the kit's stock image and check the hash:
+Build the lite combined image from the kit's stock image and check the hash:
 
 ```sh
 git clone https://github.com/palaa159/g2flash.git
 python3 g2flash/patches/apply_patches.py ~/Downloads/g2-thai-flash/g2_2.5.0.14.bin \
-  g2flash/patches/cfw_thai_patches.json ~/Downloads/g2-thai-flash/g2_2.5.0.14_faceclaw_thai.bin
-shasum -a 256 ~/Downloads/g2-thai-flash/g2_2.5.0.14_faceclaw_thai.bin
-# 088f096d9e60e7532ced5b1d5d50339d03e3625f0c0d8b20e6a4b1d611da3c38
+  g2flash/patches/cfw_thai_lite_patches.json ~/Downloads/g2-thai-flash/g2_2.5.0.14_faceclaw_thai_lite.bin
+shasum -a 256 ~/Downloads/g2-thai-flash/g2_2.5.0.14_faceclaw_thai_lite.bin
+# f9296c1b34f040d223314dad6bd0169ae7293b8fd6b10cbed946b926e87b85c2
 ```
 
-For Faceclaw only, use `cfw_patches.json` instead; it should hash to
-`54537311ad368d0fdccdb95efa4c0f46723f4f39f42cbf93da50e7a7b57b9ce6`.
+For the full combined image use `cfw_thai_patches.json` (`088f096d…3c38`); for
+Faceclaw only, `cfw_patches.json` (`54537311…9ce6`).
 
 Then `make webflasher-serve`, choose that file, and follow "Flash one lens
 first" above: one temple, then check that the Even app or Faceclaw reconnects
